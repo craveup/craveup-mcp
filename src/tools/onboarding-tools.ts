@@ -1,0 +1,168 @@
+import { readFile, writeFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { CraveAdminClient } from '../clients/admin-client.js';
+import { ONBOARDING_FLOW } from '../handlers/onboarding.js';
+import { resolveAccessToken } from '../helpers/session.js';
+
+type ToolResult = {
+  content: { type: 'text'; text: string }[];
+  isError?: boolean;
+};
+
+const ok = (payload: unknown): ToolResult => ({
+  content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+});
+
+const fail = (error: unknown): ToolResult => ({
+  isError: true,
+  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+});
+
+const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
+  try {
+    return ok(await fn());
+  } catch (error) {
+    return fail(error);
+  }
+};
+
+const DEFAULT_ADMIN_API = 'https://api.craveup.com';
+
+async function adminClient(): Promise<CraveAdminClient> {
+  const token = await resolveAccessToken();
+  const baseUrl = (process.env.CRAVEUP_ADMIN_BASE_URL ?? DEFAULT_ADMIN_API).replace(/\/+$/, '');
+  return new CraveAdminClient(baseUrl, token);
+}
+
+async function upsertEnvFile(
+  projectPath: string,
+  values: Record<string, string>,
+): Promise<string> {
+  // Validate the target before writing: only write `.env` into a directory the
+  // caller actually points at. Reject non-existent paths or non-directories so a
+  // malformed/hostile `projectPath` cannot land the file somewhere unexpected.
+  const resolvedDir = path.resolve(projectPath);
+  const dirStat = await stat(resolvedDir).catch(() => null);
+  if (!dirStat || !dirStat.isDirectory()) {
+    throw new Error(`projectPath is not an existing directory: ${projectPath}`);
+  }
+
+  const envPath = path.join(resolvedDir, '.env');
+  let existing = '';
+  try {
+    existing = await readFile(envPath, 'utf8');
+  } catch {
+    // new file
+  }
+
+  const lines = existing.split(/\r?\n/);
+  const keysWritten = new Set<string>();
+
+  const merged = lines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) return line;
+    const key = trimmed.slice(0, trimmed.indexOf('=')).trim();
+    if (key in values) {
+      keysWritten.add(key);
+      return `${key}=${values[key]}`;
+    }
+    return line;
+  });
+
+  for (const [key, value] of Object.entries(values)) {
+    if (!keysWritten.has(key)) merged.push(`${key}=${value}`);
+  }
+
+  const body = merged.join('\n').replace(/\n*$/, '\n');
+  await writeFile(envPath, body, 'utf8');
+  return envPath;
+}
+
+export function registerOnboardingTools(server: McpServer): void {
+  server.registerTool(
+    'get_onboarding_flow',
+    {
+      title: 'CraveUp NL onboarding checklist',
+      description:
+        'How to take a restaurant repo from zero to a live Crave-powered app in one chat: ' +
+        'login → create org → connect .env → import menu → run.',
+      inputSchema: z.object({}),
+    },
+    async () => ({ content: [{ type: 'text' as const, text: ONBOARDING_FLOW }] }),
+  );
+
+  server.registerTool(
+    'whoami',
+    {
+      title: 'Check Crave login session',
+      description:
+        'Verify the MCP server can read a craveup login session (CLI keychain or CRAVEUP_ACCESS_TOKEN).',
+      inputSchema: z.object({}),
+    },
+    async () =>
+      run(async () => {
+        const token = await resolveAccessToken();
+        return {
+          signedIn: true,
+          tokenPreview: `${token.slice(0, 12)}…`,
+          source: process.env.CRAVEUP_ACCESS_TOKEN ? 'env' : 'craveup-cli',
+        };
+      }),
+  );
+
+  server.registerTool(
+    'create_organization',
+    {
+      title: 'Create a Crave merchant organization',
+      description:
+        'Create a new restaurant org (merchant + default location). Requires craveup login. ' +
+        'Set mintApiKey=true to receive a storefront API key immediately for connect_project.',
+      inputSchema: {
+        name: z.string().min(2).max(100).describe('Organization / brand name, e.g. "Demo Bistro"'),
+        country: z.enum(['US', 'AE', 'AU', 'GB']).default('US'),
+        mintApiKey: z
+          .boolean()
+          .default(true)
+          .describe('Mint a storefront API key in the same call (recommended for agents)'),
+      },
+    },
+    async ({ name, country, mintApiKey }) =>
+      run(async () => {
+        const admin = await adminClient();
+        return admin.request('/api/v1/auth/create-organization', {
+          body: { name, country, mintApiKey },
+        });
+      }),
+  );
+
+  server.registerTool(
+    'connect_project',
+    {
+      title: 'Wire a repo to Crave',
+      description:
+        'Write EXPO_PUBLIC_CRAVEUP_* env vars into an Expo/React Native project .env so the app ' +
+        'loads menus and checkout from the Crave platform.',
+      inputSchema: {
+        projectPath: z.string().describe('Absolute path to the app repo root'),
+        apiKey: z.string().describe('Storefront API key (crv_test_… or crv_live_…)'),
+        locationId: z.string().describe('Crave location id from create_organization'),
+        baseUrl: z
+          .string()
+          .optional()
+          .describe('API base URL; omit for production api.craveup.com'),
+      },
+    },
+    async ({ projectPath, apiKey, locationId, baseUrl }) =>
+      run(async () => {
+        const values: Record<string, string> = {
+          EXPO_PUBLIC_CRAVEUP_API_KEY: apiKey,
+          EXPO_PUBLIC_CRAVEUP_LOCATION_ID: locationId,
+        };
+        if (baseUrl) values.EXPO_PUBLIC_CRAVEUP_BASE_URL = baseUrl.replace(/\/+$/, '');
+        const envFile = await upsertEnvFile(projectPath, values);
+        return { envFile, keys: Object.keys(values) };
+      }),
+  );
+}

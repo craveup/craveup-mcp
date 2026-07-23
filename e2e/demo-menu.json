@@ -1,0 +1,347 @@
+{
+  "menu": {
+    "name": "Demo Bistro Menu",
+    "description": "Demo Bistro teriyaki, bento, sushi, sides, and beverages. Prices are representative; pricing varies by location.",
+    "isActive": true
+  },
+  "categories": [
+    {
+      "name": "Teriyaki",
+      "description": "Marinated in-house daily, cooked to order on the griddle.",
+      "products": [
+        {
+          "name": "Chicken Teriyaki",
+          "description": "What we're famous for! Our tender chicken is marinated in-house daily, then cooked to order on the griddle, topped with our signature teriyaki sauce and served with rice and a medley of vegetables.",
+          "price": "8.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken-Teriyaki.png"],
+          "calorieCount": 640,
+          "modifierGroups": [
+            {
+              "name": "Base",
+              "rule": { "min": 1, "max": 1 },
+              "items": [
+                { "name": "White Rice", "price": "0" },
+                { "name": "Fried Rice", "price": "0.50" },
+                { "name": "Noodles", "price": "0.50" }
+              ]
+            },
+            {
+              "name": "Extras",
+              "rule": { "min": 0, "max": 2 },
+              "items": [
+                { "name": "Extra teriyaki sauce", "price": "0.50" },
+                { "name": "Extra vegetables", "price": "1.00" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Beef Teriyaki",
+          "description": "Tender all American beef cooked on the griddle to order, topped with our signature teriyaki sauce and served with rice and a medley of vegetables.",
+          "price": "9.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Beef-Teriyaki.png"],
+          "calorieCount": 580,
+          "modifierGroups": [
+            {
+              "name": "Base",
+              "rule": { "min": 1, "max": 1 },
+              "items": [
+                { "name": "White Rice", "price": "0" },
+                { "name": "Fried Rice", "price": "0.50" },
+                { "name": "Noodles", "price": "0.50" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Shrimp Teriyaki",
+          "description": "Succulent shrimp cooked to order on the griddle, topped with our signature teriyaki sauce and served with rice and a medley of vegetables.",
+          "price": "10.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Shrimp-Teriyak.png"],
+          "calorieCount": 530
+        },
+        {
+          "name": "Chicken & Shrimp Teriyaki",
+          "description": "Can't decide? Get a mixture of our most popular chicken and shrimp mixed with a medley of vegetables and our signature teriyaki sauce.",
+          "price": "11.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken-and-shrimp-Teriyaki1.png"],
+          "calorieCount": 750
+        },
+        {
+          "name": "Beef & Shrimp Teriyaki",
+          "description": "The best of both worlds! Our beef and shrimp teriyaki with a medley of vegetables, served over rice with our famous teriyaki sauce.",
+          "price": "11.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Beef-and-Shrimp-Teriyaki.png"],
+          "calorieCount": 690
+        },
+        {
+          "name": "Chicken Teriyaki Bowl",
+          "description": "A smaller portion of our signature Chicken Teriyaki served in a bowl over rice and a medley of vegetables.",
+          "price": "6.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken_Teriyaki_Bowl_wVeg.png"],
+          "calorieCount": 430
+        }
+      ]
+    },
+    {
+      "name": "Bento",
+      "description": "Complete meals with teriyaki, sushi, dumplings and vegetables.",
+      "products": [
+        {
+          "name": "Chicken Bento Box",
+          "description": "Our famous Chicken Teriyaki, California Roll (4pcs), dumplings (3pcs) and vegetables. Plus choose between steamed rice, fried rice or noodles.",
+          "price": "10.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken-Bento-Box-020_V2_ISO-export-2.png"],
+          "calorieCount": 800,
+          "modifierGroups": [
+            {
+              "name": "Bento Base",
+              "rule": { "min": 1, "max": 1 },
+              "items": [
+                { "name": "Steamed Rice", "price": "0" },
+                { "name": "Fried Rice", "price": "0" },
+                { "name": "Noodles", "price": "0" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Beef Bento Box",
+          "description": "Our delicious Beef Teriyaki, California Roll (4pcs), dumplings (3pcs) and vegetables. Plus choose between steamed rice, fried rice or noodles.",
+          "price": "11.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Beef_Bento_ISO_5000x4000px.png"],
+          "calorieCount": 810,
+          "modifierGroups": [
+            {
+              "name": "Bento Base",
+              "rule": { "min": 1, "max": 1 },
+              "items": [
+                { "name": "Steamed Rice", "price": "0" },
+                { "name": "Fried Rice", "price": "0" },
+                { "name": "Noodles", "price": "0" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Shrimp Bento Box",
+          "description": "Our Shrimp Teriyaki, California Roll (4pcs), dumplings (3pcs) and vegetables. Plus choose between steamed rice, fried rice or noodles.",
+          "price": "11.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/shrimp-Bento-Box-020_V2-ISO.png"],
+          "calorieCount": 730,
+          "modifierGroups": [
+            {
+              "name": "Bento Base",
+              "rule": { "min": 1, "max": 1 },
+              "items": [
+                { "name": "Steamed Rice", "price": "0" },
+                { "name": "Fried Rice", "price": "0" },
+                { "name": "Noodles", "price": "0" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sushi",
+      "description": "Rolled fresh with our specialty sushi rice.",
+      "products": [
+        {
+          "name": "California Roll",
+          "description": "Our specialty sushi rice, rolled with imitation crab meat, sliced avocado and cucumber.",
+          "price": "5.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/California-Roll-036_V2-ISO-6-pieces-export.png"],
+          "calorieCount": 330
+        },
+        {
+          "name": "Chicken Teriyaki Roll",
+          "description": "Our famous Chicken Teriyaki with sliced avocado wrapped in our specialty sushi rice.",
+          "price": "6.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken-Teriyaki-Roll-053_V2-ISO-clean-2022-export.png"],
+          "calorieCount": 360
+        },
+        {
+          "name": "Shrimp Tempura Roll",
+          "description": "Deep fried shrimp tempura with avocado rolled together with our specialty sushi rice.",
+          "price": "7.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Shrimp_Tempura_Roll_Darken_5000x3337px-ISO-EXPAND-with-bkg-export.png"],
+          "calorieCount": 520
+        },
+        {
+          "name": "Spicy Tuna Roll",
+          "description": "Spicy raw tuna and crunchy flakes rolled in our specialty sushi rice.",
+          "price": "6.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/SJ-20-spicy-tuna-black-plate-match-perspective-b-export.png"],
+          "calorieCount": 430
+        },
+        {
+          "name": "Salmon Avocado Roll",
+          "description": "Raw salmon with sliced avocado wrapped in our specialty sushi rice and dried seaweed.",
+          "price": "6.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/salmon-avocado-roll-isolate-8-pcs-dark-new-dark-plate-2.png"],
+          "calorieCount": 350
+        },
+        {
+          "name": "Salmon Roll",
+          "description": "Raw salmon rolled in our specialty sushi rice and dried seaweed.",
+          "price": "5.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/salmon-roll-black-plate.png"],
+          "calorieCount": 220
+        },
+        {
+          "name": "Tuna Roll",
+          "description": "Raw tuna wrapped in our specialty sushi rice and dried seaweed.",
+          "price": "5.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Tuna-Roll-ISO-black-plate.png"],
+          "calorieCount": 190
+        },
+        {
+          "name": "Vegetable Roll",
+          "description": "A mix of avocado, cucumber, carrot and seaweed salad all wrapped in our specialty sushi rice.",
+          "price": "4.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Vegetable-Roll-dark-plate.png"],
+          "calorieCount": 280
+        },
+        {
+          "name": "Tempura California Roll",
+          "description": "Imitation crab meat, avocado, cream cheese lightly fried in tempura batter rolled in our specialty sushi rice and topped with eel sauce.",
+          "price": "7.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/tempura_california-black-plate2.png"],
+          "calorieCount": 510
+        },
+        {
+          "name": "Green Dragon Roll",
+          "description": "Deep fried shrimp tempura, cream cheese and sliced avocado with eel and masago sauce on top of our specialty sushi rice.",
+          "price": "9.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/green-dragon-full-black-plate.png"],
+          "calorieCount": 650
+        },
+        {
+          "name": "Red Bull Roll",
+          "description": "Imitation crab meat, tuna, salmon and avocado rolled in our specialty sushi rice and topped with tempura flakes, scallion, spicy mayo, masago and eel sauce.",
+          "price": "9.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Red_Bull_Roll_8pc_on-Black-Plate.png"],
+          "calorieCount": 590
+        },
+        {
+          "name": "Volcano Roll",
+          "description": "California roll topped with spicy tuna, scallion and crunchy flakes rolled with our specialty sushi rice.",
+          "price": "8.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/volcano-8-pcs-no-onionB-Merged-black-plate.png"],
+          "calorieCount": 440
+        },
+        {
+          "name": "Dancing Eel Roll",
+          "description": "California roll topped with BBQ eel, rolled in our specialty sushi rice and finished with eel sauce.",
+          "price": "8.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Dancing-Eel-Roll-ISO-black-plate.png"],
+          "calorieCount": 430
+        },
+        {
+          "name": "Rock and Roll",
+          "description": "Spicy tuna, sliced avocado, eel and masago sauce rolled in our specialty sushi rice and topped with crunchy flakes.",
+          "price": "8.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Rock-and-Roll-ISO-black-plate.png"],
+          "calorieCount": 550
+        },
+        {
+          "name": "Rainbow Roll",
+          "description": "California roll topped with assorted raw fish.",
+          "price": "9.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Rainbow-Roll-ISO-black-plate.png"],
+          "calorieCount": 360
+        },
+        {
+          "name": "Spider Roll",
+          "description": "Tempura battered soft shell crab, sliced avocado rolled in our specialty sushi rice and topped with eel sauce.",
+          "price": "9.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/spider-roll-black-plate.png"],
+          "calorieCount": 510
+        }
+      ]
+    },
+    {
+      "name": "Sides",
+      "description": "Appetizers and sides, crisped to perfection.",
+      "products": [
+        {
+          "name": "Vegetable Spring Roll",
+          "description": "Crispy spring rolls filled with a delicious vegetable mix medley.",
+          "price": "2.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Spring-Rolls-024_V2.png"],
+          "calorieCount": 160
+        },
+        {
+          "name": "Dumplings (6 pcs)",
+          "description": "Chicken filled dumplings, crisped to perfection.",
+          "price": "4.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Dumplings_Plate_REV_shape-plate-CMYK-export.png"],
+          "calorieCount": 260
+        },
+        {
+          "name": "Shrimp Tempura (3pcs)",
+          "description": "Lightly tempura battered shrimp, golden fried to perfection.",
+          "price": "4.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Shrimp-Tempura_-017_V2.png"],
+          "calorieCount": 390
+        },
+        {
+          "name": "Chicken Egg Roll",
+          "description": "Crispy egg roll with a delicious chicken filling.",
+          "price": "2.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/Chicken-Egg-Roll-ISOLATEB-export-1.png"],
+          "calorieCount": 160
+        },
+        {
+          "name": "Miso Soup",
+          "description": "Traditional Japanese miso soup.",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/miso_soup-export-1.png"],
+          "calorieCount": 50
+        }
+      ]
+    },
+    {
+      "name": "Beverages",
+      "products": [
+        {
+          "name": "Coke",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-101215-835x835.png"],
+          "calorieCount": 290
+        },
+        {
+          "name": "Diet Coke",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-101216-835x835.png"],
+          "calorieCount": 0
+        },
+        {
+          "name": "Sprite",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-101217-835x835.png"],
+          "calorieCount": 290
+        },
+        {
+          "name": "Fanta Orange",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-101218-835x835.png"],
+          "calorieCount": 310
+        },
+        {
+          "name": "Coke Zero",
+          "price": "2.49",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-coke-zero-835x835.png"],
+          "calorieCount": 0
+        },
+        {
+          "name": "Lemonade",
+          "price": "2.99",
+          "imageUrls": ["https://static.craveup.com/demo-bistro/1-000738-835x835.png"],
+          "calorieCount": 290
+        }
+      ]
+    }
+  ]
+}

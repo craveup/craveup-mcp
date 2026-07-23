@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.4.0
+
+- **Guarded Expo/EAS mobile releases**: `check_mobile_release_readiness` (read-only local preflight), `start_mobile_release` (internal TestFlight workflow dispatch, requires a scoped `EXPO_TOKEN` plus an exact confirmation phrase), `get_mobile_release_status` (workflow run + build/submission jobs). Public App Store release remains human-controlled; Google Play internal publishing stays in the CLI (`craveup apps publish play-internal`) so its local track setting can be verified immediately before submission.
+- **Discount tools**: `list_discounts`, `create_order_discount` (idempotent order-level promo codes).
+- Restructured source into `clients/` / `tools/` / `handlers/` / `helpers/` with tests in `tests/unit/`.
+
+## 0.3.1
+
+- **Multi-location ops**: `create_location`, `delete_location` (soft-archive), `set_menu_active`, plus read tools `list_locations`, `get_location_orders`, `list_customers`.
+
+## 0.3.0
+
+- **Full go-live onboarding**: `get_onboarding_status` mirrors the dashboard's 6-step checklist, plus `set_location_address` (server-side geocoding), `set_fulfillment_methods`, and subscription tools (`list_subscription_plans`, `start_subscription_checkout`). The same flow is available interactively as `craveup onboard` in the CLI.
+
+## 0.2.2
+
+- `check_storefront_readiness` for the hybrid wizard (menu + ordering + Stripe `chargesEnabled`).
+
+## 0.2.1
+
+- **Location settings tools** (store hours, scheduled orders, takeout) for fixing closed-restaurant errors via MCP after `craveup login`, including the one-shot `open_location_for_orders`.
+
+## 0.2.0
+
+- **Org provisioning**: natural-language onboarding — _"hook up this repo for Demo Bistro"_ → login → create org → wire `.env` → import menu → run iOS. Adds `get_onboarding_flow`, `whoami`, `create_organization`, `connect_project`.
+
+## 0.1.x
+
+- Initial release: menu & storefront tools (`import_menu`, `list_menus`, product CRUD, `get_integration_guide`) authenticated with a Crave merchant API key.
