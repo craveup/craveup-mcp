@@ -55,7 +55,7 @@ export function registerMobileReleaseTools(server: McpServer): void {
     {
       title: 'Start an approved internal mobile release',
       description:
-        'Dispatch the committed CraveUp EAS Workflow for internal TestFlight. This consumes paid ' +
+        'Dispatch the committed Crave Up EAS Workflow for internal TestFlight. This consumes paid ' +
         'EAS build minutes. Requires EXPO_TOKEN from a scoped Expo robot user and the exact ' +
         'confirmation phrase. Android stays CLI-only so the local Play internal-track setting can ' +
         'be verified immediately before submission. This tool cannot publish to the public store.',

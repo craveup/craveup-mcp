@@ -84,7 +84,7 @@ export function registerOnboardingTools(server: McpServer): void {
   server.registerTool(
     'get_onboarding_flow',
     {
-      title: 'CraveUp NL onboarding checklist',
+      title: 'Crave Up NL onboarding checklist',
       description:
         'How to take a restaurant repo from zero to a live Crave-powered app in one chat: ' +
         'login → create org → connect .env → import menu → run.',
@@ -103,10 +103,9 @@ export function registerOnboardingTools(server: McpServer): void {
     },
     async () =>
       run(async () => {
-        const token = await resolveAccessToken();
+        await resolveAccessToken();
         return {
           signedIn: true,
-          tokenPreview: `${token.slice(0, 12)}…`,
           source: process.env.CRAVEUP_ACCESS_TOKEN ? 'env' : 'craveup-cli',
         };
       }),

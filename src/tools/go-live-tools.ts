@@ -308,7 +308,7 @@ export function registerGoLiveTools(server: McpServer): void {
   server.registerTool(
     'list_subscription_plans',
     {
-      title: 'List CraveUp subscription plans',
+      title: 'List Crave Up subscription plans',
       description:
         'List available subscription plans (name, price, billing interval, trial). Use the priceId ' +
         'with start_subscription_checkout. Requires craveup login.',
