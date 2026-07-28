@@ -1,4 +1,4 @@
-import { getValidAccessToken } from 'craveup/auth';
+import { getValidAccessToken } from '@craveup/cli/auth';
 
 /** Load the access token from craveup CLI credentials (keychain or ~/.config/craveup). */
 export async function loadCliAccessToken(): Promise<string | null> {

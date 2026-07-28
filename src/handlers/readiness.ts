@@ -1,5 +1,5 @@
 import type { CraveClient } from '../clients/crave-client.js';
-import type { CraveEnvironment } from 'craveup/environment';
+import type { CraveEnvironment } from '@craveup/cli/environment';
 
 export interface ReadinessCheck {
   ok: boolean;

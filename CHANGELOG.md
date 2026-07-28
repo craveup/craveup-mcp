@@ -19,7 +19,8 @@
 ## 0.5.0
 
 - **Agent-driven browser auth**: `start_crave_auth` returns a hosted Crave Up sign-in/sign-up URL, `complete_crave_auth` finishes the exchange, and `cancel_crave_auth` abandons a pending attempt — so an agent can get a session from chat instead of asking the user to run `craveup login`. The session is stored in the macOS keychain (or `~/.config/craveup/credentials.json`) and shared with the CLI.
-- Session handling now delegates to the shared CLI auth service (`craveup/auth`), which makes `craveup@1.2.0` a hard runtime dependency — publish the CLI before this package.
+- Session handling now delegates to the shared CLI auth service (`@craveup/cli/auth`), which makes `@craveup/cli@1.2.0` a hard runtime dependency — publish the CLI before this package.
+- The CLI moved from the unscoped `craveup` package to **`@craveup/cli`**. The unscoped package is unmaintained at 1.0.3. The installed binary is still `craveup`, so no command changes.
 - Updated onboarding for the build-first account flow.
 
 ## 0.4.0

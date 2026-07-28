@@ -1,4 +1,4 @@
-import { resolveCraveEnvironment, validateApiKeyEnvironment, type CraveEnvironment } from 'craveup/environment';
+import { resolveCraveEnvironment, validateApiKeyEnvironment, type CraveEnvironment } from '@craveup/cli/environment';
 
 export interface CraveMcpConfig {
   environment: CraveEnvironment;

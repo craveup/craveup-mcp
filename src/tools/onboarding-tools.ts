@@ -1,7 +1,7 @@
 import { readFile, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { validateApiKeyEnvironment } from 'craveup/environment';
+import { validateApiKeyEnvironment } from '@craveup/cli/environment';
 import { z } from 'zod';
 import { CraveAdminClient, CraveAdminError } from '../clients/admin-client.js';
 import { ONBOARDING_FLOW } from '../handlers/onboarding.js';

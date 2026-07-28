@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { beginBrowserLogin, type BrowserLoginSession } from 'craveup/auth';
+import { beginBrowserLogin, type BrowserLoginSession } from '@craveup/cli/auth';
 import { z } from 'zod';
 import type { CraveMcpConfig } from '../helpers/config.js';
 
