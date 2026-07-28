@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CraveClient } from './clients/crave-client.js';
 import { loadConfig, type CraveMcpConfig } from './helpers/config.js';
+import { registerBrowserAuthTools } from './tools/browser-auth-tools.js';
 import { registerDiscountTools } from './tools/discount-tools.js';
 import { registerGoLiveTools } from './tools/go-live-tools.js';
 import { registerLocationSettingsTools } from './tools/location-settings-tools.js';
@@ -12,6 +13,7 @@ import { registerTools } from './tools/menu-tools.js';
 export { CraveClient, CraveApiError } from './clients/crave-client.js';
 export { loadConfig, type CraveMcpConfig } from './helpers/config.js';
 export { registerDiscountTools } from './tools/discount-tools.js';
+export { registerBrowserAuthTools } from './tools/browser-auth-tools.js';
 export { registerTools } from './tools/menu-tools.js';
 export { registerOnboardingTools } from './tools/onboarding-tools.js';
 export { registerLocationSettingsTools } from './tools/location-settings-tools.js';
@@ -21,6 +23,7 @@ export { registerSandboxTools } from './tools/sandbox-tools.js';
 
 export function createServer(config: CraveMcpConfig = loadConfig()): McpServer {
   const server = new McpServer({ name: 'craveup', version: '0.4.0' });
+  registerBrowserAuthTools(server);
   registerOnboardingTools(server);
   registerLocationSettingsTools(server);
   registerMobileReleaseTools(server);

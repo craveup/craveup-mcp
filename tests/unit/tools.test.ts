@@ -26,6 +26,7 @@ beforeEach(async () => {
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('CRAVEUP_OAUTH_ISSUER', 'https://test-no-session.invalid');
+  vi.stubEnv('CRAVEUP_DISABLE_CLI_SESSION', 'true');
 
   const server = createServer(config);
   client = new Client({ name: 'test-client', version: '0.0.1' });
@@ -44,8 +45,10 @@ describe('tool registry', () => {
   it('exposes the documented tool surface', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'cancel_crave_auth',
       'check_mobile_release_readiness',
       'check_storefront_readiness',
+      'complete_crave_auth',
       'connect_project',
       'create_location',
       'create_order_discount',
@@ -73,12 +76,38 @@ describe('tool registry', () => {
       'set_product_availability',
       'set_scheduled_orders_enabled',
       'set_takeout_enabled',
+      'start_crave_auth',
       'start_mobile_release',
       'start_subscription_checkout',
       'update_product',
       'update_store_hours',
       'whoami',
     ]);
+  });
+});
+
+describe('browser authentication tools', () => {
+  it('returns an OAuth URL for an agent to open and supports cancellation', async () => {
+    try {
+      const started = await client.callTool({ name: 'start_crave_auth', arguments: {} });
+      expect(started.isError).toBeFalsy();
+
+      const payload = JSON.parse(textOf(started));
+      const authorizationUrl = new URL(payload.authorizationUrl);
+      expect(authorizationUrl.hostname).toBe('clerk.craveup.com');
+      expect(authorizationUrl.pathname).toBe('/oauth/authorize');
+      expect(authorizationUrl.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(payload.nextTool).toBe('complete_crave_auth');
+    } finally {
+      const canceled = await client.callTool({ name: 'cancel_crave_auth', arguments: {} });
+      expect(JSON.parse(textOf(canceled)).canceled).toBe(true);
+    }
+  });
+
+  it('explains the required start step when completion has no pending login', async () => {
+    const result = await client.callTool({ name: 'complete_crave_auth', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('start_crave_auth');
   });
 });
 
@@ -455,7 +484,15 @@ describe('onboarding tools', () => {
   it('whoami fails without a session', async () => {
     const result = await client.callTool({ name: 'whoami', arguments: {} });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('craveup login');
+    expect(textOf(result)).toContain('start_crave_auth');
+  });
+
+  it('whoami confirms auth without returning any token material', async () => {
+    vi.stubEnv('CRAVEUP_ACCESS_TOKEN', 'secret-access-token');
+    const result = await client.callTool({ name: 'whoami', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(textOf(result))).toEqual({ signedIn: true, source: 'env' });
+    expect(textOf(result)).not.toContain('secret-access-token');
   });
 });
 

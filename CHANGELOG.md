@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- **Agent-driven browser auth**: `start_crave_auth` returns a hosted Crave Up sign-in/sign-up URL and `complete_crave_auth` finishes the exchange, so an agent can get a session from chat instead of asking the user to run `craveup login`. The session is stored in the macOS keychain (or `~/.config/craveup/credentials.json`) and shared with the CLI.
+- Session handling now delegates to the shared CLI auth service (`craveup/auth`), which makes `craveup@1.2.0` a hard runtime dependency — publish the CLI before this package.
+
 ## 0.4.0
 
 - **Guarded Expo/EAS mobile releases**: `check_mobile_release_readiness` (read-only local preflight), `start_mobile_release` (internal TestFlight workflow dispatch, requires a scoped `EXPO_TOKEN` plus an exact confirmation phrase), `get_mobile_release_status` (workflow run + build/submission jobs). Public App Store release remains human-controlled; Google Play internal publishing stays in the CLI (`craveup apps publish play-internal`) so its local track setting can be verified immediately before submission.

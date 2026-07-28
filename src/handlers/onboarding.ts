@@ -1,4 +1,4 @@
-export const ONBOARDING_FLOW = `# CraveUp agent onboarding (natural language → live app)
+export const ONBOARDING_FLOW = `# Crave Up agent onboarding (natural language → development app)
 
 Goal: a user says "hook up this repo for Demo Bistro" and the agent launches a
 branded ordering app in one chat session.
@@ -15,7 +15,8 @@ branded ordering app in one chat session.
 
 ## Prerequisites
 
-1. User runs \`craveup login\` once (browser OAuth) — or MCP env has CRAVEUP_ACCESS_TOKEN.
+1. Agent calls \`start_crave_auth\`, opens the returned Crave Up URL, then calls
+   \`complete_crave_auth\`. The user can sign in or create a free account there.
 2. An app repo exists (e.g. demo-bistro Expo template) or \`craveup init\` scaffolds one.
 
 ## Agent sequence
@@ -23,7 +24,7 @@ branded ordering app in one chat session.
 | Step | Tool | What it does |
 | --- | --- | --- |
 | 1 | \`get_onboarding_flow\` | Read this checklist |
-| 2 | \`whoami\` | Confirm Clerk session (for org creation) |
+| 2 | \`whoami\` | Confirm the shared CLI/MCP session |
 | 3 | \`create_organization\` | Merchant + location + optional API key |
 | 4 | \`connect_project\` | Write EXPO_PUBLIC_CRAVEUP_* into the app's .env |
 | 5 | \`get_onboarding_status\` | See which of the 6 go-live steps are pending |
@@ -31,7 +32,7 @@ branded ordering app in one chat session.
 | 7 | \`set_location_address\` | Street address (server geocodes; no lat/lng needed) |
 | 8 | \`update_store_hours\` | Hours preset or custom 7-day schedule |
 | 9 | \`set_fulfillment_methods\` | Pickup / table / delivery / room service |
-| 10 | \`list_subscription_plans\` + \`start_subscription_checkout\` | User pays in the browser |
+| 10 | When the merchant chooses go-live: \`list_subscription_plans\` + \`start_subscription_checkout\` | User pays in the browser |
 | 11 | If payments pending | \`craveup integrations add stripe\` → Stripe-hosted KYC |
 | 12 | \`check_storefront_readiness\` | Re-run until \`ready: true\` |
 | 13 | (coding agent) | \`npx expo start --ios\` / deploy |

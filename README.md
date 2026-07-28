@@ -1,4 +1,4 @@
-# CraveUp MCP Server
+# Crave Up MCP Server
 
 <div align="center">
 
@@ -6,10 +6,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 [![npm](https://img.shields.io/badge/npm-%40craveup%2Fmcp%400.4.0-red.svg)](https://www.npmjs.com/package/@craveup/mcp)
-[![Tools](https://img.shields.io/badge/Tools-34-green.svg)](#available-tools)
+[![Tools](https://img.shields.io/badge/Tools-37-green.svg)](#available-tools)
 [![Entities](https://img.shields.io/badge/Entities-10-orange.svg)](#entities)
 [![Checks](https://img.shields.io/badge/Checks%20%26%20Guides-6-purple.svg)](#checks--guides)
-[![Tests](https://img.shields.io/badge/Tests-53%20passing-brightgreen.svg)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-56%20passing-brightgreen.svg)](#testing)
 
 [Quick Start](#quick-start) | [Available Tools](#available-tools) | [Authentication](#authentication) | [Documentation](#documentation)
 
@@ -23,14 +23,17 @@ This MCP server provides Crave platform integration for Claude Code, Cursor, and
 
 ### Key Features
 
-- **34 Tools in 8 Categories** — onboarding, go-live, location settings, menus, discounts, readiness checks, mobile releases, sandbox data
+- **37 Tools in 9 Categories** — browser auth, onboarding, go-live, location settings, menus, discounts, readiness checks, mobile releases, sandbox data
 - **Natural-Language Onboarding** — _"hook up this repo for Demo Bistro"_ → login → create org → wire `.env` → import menu → run iOS
 - **Idempotent Writes** — menu imports, discount creation, and sandbox seeding are safe to re-run
 - **Guarded Mobile Releases** — internal TestFlight only; paid EAS work requires a scoped Expo token plus explicit confirmation, and public App Store release remains human-controlled
 - **TypeScript** — full type safety with Zod validation
-- **Tested** — Vitest suite (53 tests) covering tools, clients, config, and readiness logic
+- **Tested** — Vitest suite (56 tests) covering tools, clients, config, auth, and readiness logic
 
-> Note: this is a local MCP server. It runs as a stdio subprocess on the developer's machine and authenticates to Crave with either your `craveup login` CLI session or a merchant API key. See [Authentication](#authentication).
+> Note: this is a local MCP server. It runs as a stdio subprocess on the developer's machine. An agent can start secure Crave Up browser sign-in/sign-up through `start_crave_auth`; the resulting session is shared with the CLI.
+
+> **Release status:** this mirror contains the unreleased `0.5.0` source snapshot. npm currently
+> serves `@craveup/mcp@0.4.0`; `0.5.0` also requires an unreleased `craveup@1.2.0` CLI package.
 
 > **After rebuilding** `packages/mcp/dist`, **restart the MCP server in your client** (or reload the window) so new tools appear.
 
@@ -50,7 +53,7 @@ pnpm --filter @craveup/mcp build   # compiles to dist/
 
 ### Configuration
 
-**Option A — Full NL onboarding (recommended for new brands).** Run `craveup login` once in a terminal, then register the MCP server **without** an API key:
+**Option A — Full NL development bootstrap (recommended for new brands).** Register the MCP server **without** an API key:
 
 ```json
 {
@@ -63,7 +66,10 @@ pnpm --filter @craveup/mcp build   # compiles to dist/
 }
 ```
 
-The server reads your CLI session from the macOS keychain (or `~/.config/craveup/credentials.json`). Alternatively set `CRAVEUP_ACCESS_TOKEN` in the MCP env.
+The agent calls `start_crave_auth`, opens the returned Crave Up URL, and then calls
+`complete_crave_auth`. The user can sign in or create a free account in that browser flow. The
+server stores the resulting shared CLI/MCP session in the macOS keychain (or
+`~/.config/craveup/credentials.json`). Alternatively set `CRAVEUP_ACCESS_TOKEN` in the MCP env.
 
 **Option B — Menu-only (existing location + API key).** Create a merchant API key in Crave Business Manager → Settings → Developer → API Keys:
 
@@ -101,14 +107,13 @@ The server reads your CLI session from the macOS keychain (or `~/.config/craveup
 
 Agent sequence:
 
-1. `whoami` — confirm session (or ask user to run `craveup login`)
-2. `create_organization({ name: "Demo Bistro", mintApiKey: true })`
-3. `connect_project({ projectPath: "…/demo-bistro", apiKey, locationId })`
-4. `import_menu(…)` from `e2e/demo-menu.json`
-5. `check_storefront_readiness` — menu + ordering + payments
-6. If not ready → `open_location_for_orders` and/or `craveup integrations add stripe`
-7. Re-run readiness until `ready: true`
-8. `npx expo start --ios`
+1. `whoami` — confirm the shared session
+2. If needed: `start_crave_auth` → open its URL → `complete_crave_auth`
+3. `create_organization({ name: "Demo Bistro", mintApiKey: true })`
+4. `connect_project({ projectPath: "…/demo-bistro", apiKey, locationId })`
+5. `import_menu(…)` from the restaurant source
+6. Run the storefront or iOS app locally
+7. Only when the merchant chooses to launch: complete readiness, subscription, and payment onboarding
 
 ---
 
@@ -254,7 +259,7 @@ Run `craveup apps configure` in the Expo/React Native project and commit the gen
 
 ## Authentication
 
-This server authenticates to Crave with a **merchant API key** (menu, discount, and readiness tools), a **CLI session** from `craveup login` (onboarding, go-live, and location-settings tools), and optionally an **Expo token** (mobile release tools). No OAuth app registration or redirect URIs are needed — keys are minted directly in Crave Business Manager.
+This server authenticates to Crave with a **merchant API key** (menu, discount, and readiness tools), a shared **CLI/MCP browser session** (organization, onboarding, go-live, and location-settings tools), and optionally an **Expo token** (mobile release tools). The agent starts browser authentication with `start_crave_auth`; the user can sign in or create an account on the Crave Up-hosted page.
 
 ### Important: Test vs Live
 
@@ -270,7 +275,7 @@ The server validates the prefix at startup — anything not starting with `crv_`
 1. Sign in to **Crave Business Manager** → **Settings** → **Developer** → **API Keys**
 2. Create a key for the location you want to work with — copy the `crv_test_…` value
 3. Set `CRAVEUP_API_KEY` (and optionally `CRAVEUP_LOCATION_ID`) in the MCP server env
-4. For session-authenticated tools (onboarding, go-live, location settings), run `craveup login` once in a terminal — the server reads the session from the macOS keychain or `~/.config/craveup/credentials.json`
+4. For session-authenticated tools, use `start_crave_auth` and `complete_crave_auth`, or run `craveup login`; both paths use the same secure local session
 
 ### Live Setup
 
@@ -297,7 +302,7 @@ Do not paste Apple passwords, 2FA codes, App Store Connect keys, or Google servi
 
 - **New tools not appearing.** After rebuilding `packages/mcp/dist`, restart the MCP server in your client (or reload the window) — clients cache the tool list per process.
 - **Keys are location-scoped.** The API rejects requests for locations the key cannot access; use the key minted for the location you're targeting, or pass an explicit `locationId`.
-- **Session tools failing while key tools work.** The two auth modes are independent — a valid `CRAVEUP_API_KEY` does not log you in. Run `craveup login` in a terminal (the MCP process cannot open a browser).
+- **Session tools failing while key tools work.** The two auth modes are independent — a valid `CRAVEUP_API_KEY` does not log you in. Call `start_crave_auth`, open the returned URL, then call `complete_crave_auth`.
 - **"Restaurant is closed. Scheduled orders are not allowed."** Not an auth problem: run `open_location_for_orders({ locationId })` for the one-shot fix, then retry.
 - **Sandbox seeding refuses to run.** `seed_sandbox_analytics` is guarded by design: it requires `CRAVEUP_SANDBOX_MODE=true` **and** a non-production `CRAVEUP_ADMIN_BASE_URL` — there is no override for production.
 
@@ -345,7 +350,7 @@ docs/
 | [CHANGELOG.md](CHANGELOG.md) | Version history and all changes |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layers, authentication modes, and design decisions |
 | [docs/TESTING.md](docs/TESTING.md) | Testing strategy, in-memory MCP transport pattern, conventions |
-| [docs.cravejs.com](https://docs.cravejs.com) | Hosted CraveUp MCP server guide + Crave.js integration docs (also served at runtime via `get_integration_guide`) |
+| [docs.cravejs.com](https://docs.cravejs.com) | Hosted Crave Up MCP server guide + Crave.js integration docs (also served at runtime via `get_integration_guide`) |
 | [modelcontextprotocol.io](https://modelcontextprotocol.io) | MCP specification |
 
 ---
@@ -358,10 +363,11 @@ Tools return structured MCP error results (`isError: true`) rather than throwing
 
 ## Contributing
 
-> **Note:** development happens in the private CraveUp monorepo; the public
-> [craveup/craveup-mcp](https://github.com/craveup/craveup-mcp) repo is a read-only mirror synced
-> automatically from `packages/mcp`. Bug reports and feature requests are welcome as issues on the
-> mirror; direct pushes and PRs there will be overwritten by the next sync.
+> **Note:** development happens in the private Crave Up monorepo; the public
+> [craveup/craveup-mcp](https://github.com/craveup/craveup-mcp) repo is a read-only mirror generated
+> from `packages/mcp`. Bug reports and feature requests are welcome as issues on the mirror; direct
+> pushes and PRs there will be overwritten by the next source sync. See [UPSTREAM.md](UPSTREAM.md)
+> for the exact authoritative commit represented by this snapshot.
 
 ### Tool naming convention
 
