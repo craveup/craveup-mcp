@@ -22,15 +22,15 @@ export { registerGoLiveTools } from './tools/go-live-tools.js';
 export { registerSandboxTools } from './tools/sandbox-tools.js';
 
 export function createServer(config: CraveMcpConfig = loadConfig()): McpServer {
-  const server = new McpServer({ name: 'craveup', version: '0.4.0' });
-  registerBrowserAuthTools(server);
-  registerOnboardingTools(server);
-  registerLocationSettingsTools(server);
+  const server = new McpServer({ name: 'craveup', version: '0.6.0' });
+  registerBrowserAuthTools(server, config);
+  registerOnboardingTools(server, config);
+  registerLocationSettingsTools(server, config);
   registerMobileReleaseTools(server);
-  registerGoLiveTools(server);
-  registerSandboxTools(server);
+  registerGoLiveTools(server, config);
+  registerSandboxTools(server, config);
   const client = new CraveClient(config);
   registerDiscountTools(server, client);
-  registerTools(server, client);
+  registerTools(server, client, config);
   return server;
 }

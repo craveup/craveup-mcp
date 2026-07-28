@@ -1,9 +1,11 @@
 import { readFile, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { validateApiKeyEnvironment } from 'craveup/environment';
 import { z } from 'zod';
-import { CraveAdminClient } from '../clients/admin-client.js';
+import { CraveAdminClient, CraveAdminError } from '../clients/admin-client.js';
 import { ONBOARDING_FLOW } from '../handlers/onboarding.js';
+import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
 type ToolResult = {
@@ -17,29 +19,33 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
-const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
+const run = async (environment: CraveMcpConfig['environment'], fn: () => Promise<unknown>): Promise<ToolResult> => {
   try {
-    return ok(await fn());
+    const payload = await fn();
+    return ok(
+      payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? { environment, ...payload }
+        : { environment, data: payload },
+    );
   } catch (error) {
     return fail(error);
   }
 };
 
-const DEFAULT_ADMIN_API = 'https://api.craveup.com';
-
-async function adminClient(): Promise<CraveAdminClient> {
+async function adminClient(config: CraveMcpConfig): Promise<CraveAdminClient> {
   const token = await resolveAccessToken();
-  const baseUrl = (process.env.CRAVEUP_ADMIN_BASE_URL ?? DEFAULT_ADMIN_API).replace(/\/+$/, '');
-  return new CraveAdminClient(baseUrl, token);
+  return new CraveAdminClient(config.adminBaseUrl, token);
 }
 
-async function upsertEnvFile(
-  projectPath: string,
-  values: Record<string, string>,
-): Promise<string> {
+async function upsertEnvFile(projectPath: string, values: Record<string, string>): Promise<string> {
   // Validate the target before writing: only write `.env` into a directory the
   // caller actually points at. Reject non-existent paths or non-directories so a
   // malformed/hostile `projectPath` cannot land the file somewhere unexpected.
@@ -80,7 +86,7 @@ async function upsertEnvFile(
   return envPath;
 }
 
-export function registerOnboardingTools(server: McpServer): void {
+export function registerOnboardingTools(server: McpServer, config: CraveMcpConfig): void {
   server.registerTool(
     'get_onboarding_flow',
     {
@@ -90,23 +96,44 @@ export function registerOnboardingTools(server: McpServer): void {
         'login → create org → connect .env → import menu → run.',
       inputSchema: z.object({}),
     },
-    async () => ({ content: [{ type: 'text' as const, text: ONBOARDING_FLOW }] }),
+    async () => ({
+      content: [{ type: 'text' as const, text: ONBOARDING_FLOW }],
+    }),
   );
 
   server.registerTool(
     'whoami',
     {
       title: 'Check Crave login session',
-      description:
-        'Verify the MCP server can read a craveup login session (CLI keychain or CRAVEUP_ACCESS_TOKEN).',
+      description: 'Verify the MCP server can read a craveup login session (CLI keychain or CRAVEUP_ACCESS_TOKEN).',
       inputSchema: z.object({}),
     },
     async () =>
-      run(async () => {
+      run(config.environment, async () => {
         await resolveAccessToken();
+        let sessionContext: Record<string, unknown> | undefined;
+        let contextStatus: string | undefined;
+        try {
+          const admin = await adminClient(config);
+          sessionContext = await admin.request<Record<string, unknown>>('/api/v1/auth/session-context');
+        } catch (error) {
+          if (!(error instanceof CraveAdminError) || error.status !== 404) {
+            throw error;
+          }
+          contextStatus = error instanceof Error ? `Session context unavailable: ${error.message}` : String(error);
+        }
         return {
           signedIn: true,
           source: process.env.CRAVEUP_ACCESS_TOKEN ? 'env' : 'craveup-cli',
+          endpoints: {
+            dashboard: config.dashboardBaseUrl,
+            api: config.baseUrl,
+            adminApi: config.adminBaseUrl,
+            oauthIssuer: config.oauthIssuer,
+          },
+          defaultLocationId: config.defaultLocationId,
+          sessionContext,
+          contextStatus,
         };
       }),
   );
@@ -128,8 +155,8 @@ export function registerOnboardingTools(server: McpServer): void {
       },
     },
     async ({ name, country, mintApiKey }) =>
-      run(async () => {
-        const admin = await adminClient();
+      run(config.environment, async () => {
+        const admin = await adminClient(config);
         return admin.request('/api/v1/auth/create-organization', {
           body: { name, country, mintApiKey },
         });
@@ -147,19 +174,23 @@ export function registerOnboardingTools(server: McpServer): void {
         projectPath: z.string().describe('Absolute path to the app repo root'),
         apiKey: z.string().describe('Storefront API key (crv_test_… or crv_live_…)'),
         locationId: z.string().describe('Crave location id from create_organization'),
-        baseUrl: z
-          .string()
-          .optional()
-          .describe('API base URL; omit for production api.craveup.com'),
+        baseUrl: z.string().optional().describe('API base URL; omit for production api.craveup.com'),
       },
     },
     async ({ projectPath, apiKey, locationId, baseUrl }) =>
-      run(async () => {
+      run(config.environment, async () => {
+        validateApiKeyEnvironment(apiKey, config);
+        const resolvedBaseUrl = (baseUrl ?? config.baseUrl).replace(/\/+$/, '');
+        if (resolvedBaseUrl !== config.baseUrl) {
+          throw new Error(
+            `connect_project baseUrl must match the active ${config.environment} API host (${config.baseUrl}).`,
+          );
+        }
         const values: Record<string, string> = {
           EXPO_PUBLIC_CRAVEUP_API_KEY: apiKey,
           EXPO_PUBLIC_CRAVEUP_LOCATION_ID: locationId,
+          EXPO_PUBLIC_CRAVEUP_BASE_URL: resolvedBaseUrl,
         };
-        if (baseUrl) values.EXPO_PUBLIC_CRAVEUP_BASE_URL = baseUrl.replace(/\/+$/, '');
         const envFile = await upsertEnvFile(projectPath, values);
         return { envFile, keys: Object.keys(values) };
       }),

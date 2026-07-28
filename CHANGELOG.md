@@ -1,9 +1,26 @@
 # Changelog
 
+## 0.6.0
+
+- **Explicit environment boundary**: MCP startup now requires
+  `CRAVEUP_ENVIRONMENT=sandbox|production` and derives the dashboard, public/admin APIs, Clerk
+  issuer/client, expected API-key prefix, and credential namespace as one profile.
+- Rejects test/live key and endpoint mismatches before the first network request. Intentional custom
+  deployments require `CRAVEUP_ALLOW_CUSTOM_ENDPOINTS=true`.
+- Sandbox and production browser sessions use separate keychain accounts and fallback files.
+- Sandbox storefront readiness uses Crave's platform Stripe test account, so
+  merchant Connect KYC and subscriptions are deferred until production
+  go-live. Production subscription tools fail closed when called from a
+  sandbox MCP process.
+- `whoami` reports the selected environment, resolved endpoints, and server-side organization,
+  merchant, and location context when available.
+- Mutating tool responses include the environment they acted on.
+
 ## 0.5.0
 
-- **Agent-driven browser auth**: `start_crave_auth` returns a hosted Crave Up sign-in/sign-up URL and `complete_crave_auth` finishes the exchange, so an agent can get a session from chat instead of asking the user to run `craveup login`. The session is stored in the macOS keychain (or `~/.config/craveup/credentials.json`) and shared with the CLI.
+- **Agent-driven browser auth**: `start_crave_auth` returns a hosted Crave Up sign-in/sign-up URL, `complete_crave_auth` finishes the exchange, and `cancel_crave_auth` abandons a pending attempt — so an agent can get a session from chat instead of asking the user to run `craveup login`. The session is stored in the macOS keychain (or `~/.config/craveup/credentials.json`) and shared with the CLI.
 - Session handling now delegates to the shared CLI auth service (`craveup/auth`), which makes `craveup@1.2.0` a hard runtime dependency — publish the CLI before this package.
+- Updated onboarding for the build-first account flow.
 
 ## 0.4.0
 

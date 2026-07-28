@@ -2,7 +2,7 @@
 /**
  * Prod smoke test for @craveup/mcp — read-only where possible.
  *
- *   CRAVEUP_API_KEY=crv_live_… CRAVEUP_LOCATION_ID=… \
+ *   CRAVEUP_ENVIRONMENT=production CRAVEUP_API_KEY=crv_live_… CRAVEUP_LOCATION_ID=… \
  *     node e2e/prod-smoke.mjs
  *
  * Without a valid key, still verifies MCP wiring and prod API reachability (401).
@@ -14,7 +14,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const here = dirname(fileURLToPath(import.meta.url));
 const baseUrl = (process.env.CRAVEUP_BASE_URL || 'https://api.craveup.com').replace(/\/+$/, '');
-const apiKey = process.env.CRAVEUP_API_KEY || 'crv_test_invalid_smoke';
+const apiKey = process.env.CRAVEUP_API_KEY || 'crv_live_invalid_smoke';
 const locationId = process.env.CRAVEUP_LOCATION_ID || '000000000000000000000000';
 
 const client = new Client({ name: 'prod-smoke', version: '0.0.1' });
@@ -24,6 +24,7 @@ await client.connect(
     args: [join(here, '..', 'dist', 'cli.js')],
     env: {
       ...process.env,
+      CRAVEUP_ENVIRONMENT: 'production',
       CRAVEUP_API_KEY: apiKey,
       CRAVEUP_LOCATION_ID: locationId,
       CRAVEUP_BASE_URL: baseUrl,

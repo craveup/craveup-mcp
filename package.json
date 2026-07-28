@@ -1,6 +1,6 @@
 {
   "name": "@craveup/mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "MCP server that lets AI agents create and manage Crave menus and implement Crave storefronts",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "type": "git",
     "url": "https://github.com/craveup/craveup-mcp.git"
   },
-  "homepage": "https://docs.cravejs.com",
+  "homepage": "https://docs.craveup.com/guides/ai/craveup-mcp-server",
   "bugs": {
     "url": "https://github.com/craveup/craveup-mcp/issues"
   },
