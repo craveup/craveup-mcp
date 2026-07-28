@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CraveAdminClient } from '../clients/admin-client.js';
+import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
 type ToolResult = {
@@ -14,7 +15,12 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
 const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -25,27 +31,14 @@ const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
   }
 };
 
-function sandboxAdminBaseUrl() {
-  if (process.env.CRAVEUP_SANDBOX_MODE !== 'true') {
-    throw new Error('Refusing sandbox write: set CRAVEUP_SANDBOX_MODE=true on the MCP server.');
+function sandboxAdminBaseUrl(config: CraveMcpConfig) {
+  if (config.environment !== 'sandbox') {
+    throw new Error('Refusing sandbox write: start the MCP server with CRAVEUP_ENVIRONMENT=sandbox.');
   }
-
-  const value = process.env.CRAVEUP_ADMIN_BASE_URL?.replace(/\/+$/, '');
-  if (!value) {
-    throw new Error('Refusing sandbox write: CRAVEUP_ADMIN_BASE_URL is required.');
-  }
-
-  const url = new URL(value);
-  const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
-  const isNamedSandbox = /(sandbox|staging|dev)/i.test(url.hostname);
-  if (!isLoopback && !isNamedSandbox) {
-    throw new Error(`Refusing sandbox write against non-sandbox host: ${url.hostname}`);
-  }
-
-  return value;
+  return config.adminBaseUrl;
 }
 
-export function registerSandboxTools(server: McpServer): void {
+export function registerSandboxTools(server: McpServer, config: CraveMcpConfig): void {
   server.registerTool(
     'seed_sandbox_analytics',
     {
@@ -62,10 +55,14 @@ export function registerSandboxTools(server: McpServer): void {
     async ({ locationId, confirmationSlug }) =>
       run(async () => {
         const token = await resolveAccessToken();
-        const admin = new CraveAdminClient(sandboxAdminBaseUrl(), token);
-        return admin.request(`/api/v1/locations/${locationId}/analytics/demo-seed`, {
-          body: { confirmationSlug },
-        });
+        const admin = new CraveAdminClient(sandboxAdminBaseUrl(config), token);
+        const result = await admin.request<Record<string, unknown>>(
+          `/api/v1/locations/${locationId}/analytics/demo-seed`,
+          {
+            body: { confirmationSlug },
+          },
+        );
+        return { environment: config.environment, ...result };
       }),
   );
 }

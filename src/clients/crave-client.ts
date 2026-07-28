@@ -22,21 +22,14 @@ export class CraveClient {
   resolveLocationId(locationId?: string): string {
     const resolved = locationId || this.config.defaultLocationId;
     if (!resolved) {
-      throw new Error(
-        'No locationId provided and CRAVEUP_LOCATION_ID is not set. Pass locationId explicitly.',
-      );
+      throw new Error('No locationId provided and CRAVEUP_LOCATION_ID is not set. Pass locationId explicitly.');
     }
     return resolved;
   }
 
-  async request<T>(
-    path: string,
-    options: { method?: string; body?: unknown; formData?: FormData } = {},
-  ): Promise<T> {
+  async request<T>(path: string, options: { method?: string; body?: unknown; formData?: FormData } = {}): Promise<T> {
     if (!this.config.apiKey) {
-      throw new Error(
-        'CRAVEUP_API_KEY is not set. Run create_organization + connect_project, or set the env var.',
-      );
+      throw new Error('CRAVEUP_API_KEY is not set. Run create_organization + connect_project, or set the env var.');
     }
     const headers: Record<string, string> = { 'X-API-Key': this.config.apiKey };
     let body: string | FormData | undefined;
@@ -49,8 +42,9 @@ export class CraveClient {
       body = JSON.stringify(options.body);
     }
 
+    const method = options.method ?? (body ? 'POST' : 'GET');
     const response = await fetch(`${this.config.baseUrl}${path}`, {
-      method: options.method ?? (body ? 'POST' : 'GET'),
+      method,
       headers,
       body,
     });
@@ -63,6 +57,12 @@ export class CraveClient {
         typeof payload.code === 'string' ? payload.code : undefined,
       );
     }
-    return payload as T;
+    if (method === 'GET') {
+      return payload as T;
+    }
+    return {
+      environment: this.config.environment,
+      ...payload,
+    } as T;
   }
 }

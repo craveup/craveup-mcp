@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { loadConfig } from '../../src/helpers/config.js';
 import { createServer } from '../../src/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,7 +27,12 @@ const guidePath = path.resolve(
 let toolNames: string[] = [];
 
 beforeAll(async () => {
-  const server = createServer({ apiKey: 'crv_test_key', baseUrl: 'https://api.example.com' });
+  const server = createServer(
+    loadConfig({
+      CRAVEUP_ENVIRONMENT: 'sandbox',
+      CRAVEUP_API_KEY: 'crv_test_key',
+    }),
+  );
   const client = new Client({ name: 'docs-sync', version: '0.0.1' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

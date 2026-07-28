@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CraveAdminClient } from '../clients/admin-client.js';
 import { resolveLocationId } from '../handlers/location-settings.js';
+import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
 type ToolResult = {
@@ -15,29 +16,40 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
-const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
+const run = async (
+  environment: CraveMcpConfig['environment'],
+  fn: () => Promise<unknown>,
+): Promise<ToolResult> => {
   try {
-    return ok(await fn());
+    const payload = await fn();
+    return ok(
+      payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? { environment, ...payload }
+        : { environment, data: payload },
+    );
   } catch (error) {
     return fail(error);
   }
 };
 
-const DEFAULT_ADMIN_API = 'https://api.craveup.com';
-
-async function adminClient(): Promise<CraveAdminClient> {
+async function adminClient(config: CraveMcpConfig): Promise<CraveAdminClient> {
   const token = await resolveAccessToken();
-  const baseUrl = (process.env.CRAVEUP_ADMIN_BASE_URL ?? DEFAULT_ADMIN_API).replace(/\/+$/, '');
-  return new CraveAdminClient(baseUrl, token);
+  return new CraveAdminClient(config.adminBaseUrl, token);
 }
 
 interface OnboardingStepsResponse {
   steps: {
     id: string;
     isCompleted: boolean;
+    required?: boolean;
     /** Business-information only: outstanding Stripe KYC items, human-readable. */
     outstandingRequirements?: string[];
   }[];
@@ -49,13 +61,29 @@ const STEP_ACTIONS: Record<string, string> = {
     'Use list_subscription_plans + start_subscription_checkout; the user completes payment in the browser.',
   'business-information':
     'Run `craveup integrations add stripe` (Stripe-hosted KYC) — never collect banking details in chat.',
-  address: 'Use set_location_address (the server geocodes when lat/lng are omitted).',
-  hours: 'Use update_store_hours (preset always_open or a custom 7-day schedule).',
+  address:
+    'Use set_location_address (the server geocodes when lat/lng are omitted).',
+  hours:
+    'Use update_store_hours (preset always_open or a custom 7-day schedule).',
   menu: 'Use import_menu with at least one category and product.',
   fulfillment: 'Use set_fulfillment_methods (hours must be set first).',
 };
 
-const fulfillmentMethodSchema = z.enum(['takeout', 'table_side', 'delivery', 'room_service']);
+function requireProductionCommercialSetup(config: CraveMcpConfig): void {
+  if (config.environment === 'sandbox') {
+    throw new Error(
+      'Subscriptions and merchant Stripe onboarding are not required in sandbox. ' +
+        'Build the storefront and place test orders with platform test payments; switch to the production MCP when the business is ready to go live.',
+    );
+  }
+}
+
+const fulfillmentMethodSchema = z.enum([
+  'takeout',
+  'table_side',
+  'delivery',
+  'room_service',
+]);
 
 const countrySchema = z.enum([
   'United States',
@@ -64,7 +92,10 @@ const countrySchema = z.enum([
   'United Kingdom',
 ]);
 
-export function registerGoLiveTools(server: McpServer): void {
+export function registerGoLiveTools(
+  server: McpServer,
+  config: CraveMcpConfig,
+): void {
   server.registerTool(
     'get_onboarding_status',
     {
@@ -72,20 +103,26 @@ export function registerGoLiveTools(server: McpServer): void {
       description:
         'Fetch the 6 dashboard go-live steps (subscription, business information, address, hours, ' +
         'menu, ordering methods) with completion state and the suggested next action for each ' +
-        'pending step. The business-information step lists the outstanding Stripe KYC items ' +
+        'pending required step. Sandbox marks subscription and Stripe Connect as not required. ' +
+        'In production, the business-information step lists the outstanding Stripe KYC items ' +
         '(outstandingRequirements) — tell the user what Stripe still needs, then hand them the ' +
         'Stripe-hosted link. Completing all six marks the merchant onboarded. Requires craveup login.',
       inputSchema: {},
     },
     async () =>
-      run(async () => {
-        const admin = await adminClient();
-        const status = await admin.request<OnboardingStepsResponse>('/api/v1/onboarding-steps');
+      run(config.environment, async () => {
+        const admin = await adminClient(config);
+        const status = await admin.request<OnboardingStepsResponse>(
+          '/api/v1/onboarding-steps',
+        );
         return {
           allStepsCompleted: status.allStepsCompleted,
           steps: status.steps.map((step) => ({
             ...step,
-            nextAction: step.isCompleted ? undefined : STEP_ACTIONS[step.id],
+            nextAction:
+              step.isCompleted || step.required === false
+                ? undefined
+                : STEP_ACTIONS[step.id],
           })),
         };
       }),
@@ -118,8 +155,8 @@ export function registerGoLiveTools(server: McpServer): void {
       },
     },
     async ({ name, address }) =>
-      run(async () => {
-        const admin = await adminClient();
+      run(config.environment, async () => {
+        const admin = await adminClient(config);
         const { location } = await admin.request<{
           message: string;
           location: {
@@ -138,10 +175,13 @@ export function registerGoLiveTools(server: McpServer): void {
         // the address PATCH geocodes (or takes lat/lng) and fixes the timezone.
         let addressData: unknown;
         if (address) {
-          const result = await admin.request<{ message: string; addressData: unknown }>(
-            `/api/v1/locations/${location.id}/address`,
-            { method: 'PATCH', body: address },
-          );
+          const result = await admin.request<{
+            message: string;
+            addressData: unknown;
+          }>(`/api/v1/locations/${location.id}/address`, {
+            method: 'PATCH',
+            body: address,
+          });
           addressData = result.addressData;
         }
 
@@ -168,8 +208,8 @@ export function registerGoLiveTools(server: McpServer): void {
       },
     },
     async ({ locationId }) =>
-      run(async () => {
-        const admin = await adminClient();
+      run(config.environment, async () => {
+        const admin = await adminClient(config);
         return admin.request<{
           id: string;
           name: string;
@@ -187,12 +227,18 @@ export function registerGoLiveTools(server: McpServer): void {
         'List locations for the authenticated merchant (dashboard locations-stats). Use to verify ' +
         'multi-location setup without opening the browser. Requires craveup login.',
       inputSchema: {
-        limit: z.number().int().min(1).max(100).optional().describe('Default 50'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe('Default 50'),
       },
     },
     async ({ limit }) =>
-      run(async () => {
-        const admin = await adminClient();
+      run(config.environment, async () => {
+        const admin = await adminClient(config);
         const q = new URLSearchParams({ limit: String(limit ?? 50) });
         return admin.request(`/api/v1/locations-stats?${q}`);
       }),
@@ -206,13 +252,16 @@ export function registerGoLiveTools(server: McpServer): void {
         'Fetch active (new) orders for a location — same data as the Orders Manager. ' +
         'Requires craveup login.',
       inputSchema: {
-        locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
+        locationId: z
+          .string()
+          .optional()
+          .describe('Omit to use CRAVEUP_LOCATION_ID'),
       },
     },
     async ({ locationId }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         return admin.request(`/api/v1/locations/${id}/active-orders`);
       }),
   );
@@ -225,15 +274,18 @@ export function registerGoLiveTools(server: McpServer): void {
         'Fetch the dashboard Customers page for a location (grouped by Crave customerId). ' +
         'Guest checkouts with email now create a customerId. Requires craveup login.',
       inputSchema: {
-        locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
+        locationId: z
+          .string()
+          .optional()
+          .describe('Omit to use CRAVEUP_LOCATION_ID'),
         page: z.number().int().min(1).optional(),
         limit: z.number().int().min(1).max(100).optional(),
       },
     },
     async ({ locationId, page, limit }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const q = new URLSearchParams({
           page: String(page ?? 1),
           limit: String(limit ?? 20),
@@ -250,7 +302,10 @@ export function registerGoLiveTools(server: McpServer): void {
         'Update a location address (shown on the storefront and used for delivery/pickup). ' +
         'Omit lat/lng — the server geocodes the address. Requires craveup login.',
       inputSchema: {
-        locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
+        locationId: z
+          .string()
+          .optional()
+          .describe('Omit to use CRAVEUP_LOCATION_ID'),
         street: z.string().min(1),
         streetOptional: z.string().optional().describe('Suite / unit'),
         city: z.string().min(1),
@@ -262,14 +317,21 @@ export function registerGoLiveTools(server: McpServer): void {
       },
     },
     async ({ locationId, ...address }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
-        const result = await admin.request<{ message: string; addressData: unknown }>(
-          `/api/v1/locations/${id}/address`,
-          { method: 'PATCH', body: address },
-        );
-        return { locationId: id, message: result.message, addressData: result.addressData };
+        const admin = await adminClient(config);
+        const result = await admin.request<{
+          message: string;
+          addressData: unknown;
+        }>(`/api/v1/locations/${id}/address`, {
+          method: 'PATCH',
+          body: address,
+        });
+        return {
+          locationId: id,
+          message: result.message,
+          addressData: result.addressData,
+        };
       }),
   );
 
@@ -282,7 +344,10 @@ export function registerGoLiveTools(server: McpServer): void {
         'At least one is required to accept orders; store hours must be set first. ' +
         'Requires craveup login.',
       inputSchema: {
-        locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
+        locationId: z
+          .string()
+          .optional()
+          .describe('Omit to use CRAVEUP_LOCATION_ID'),
         fulfillmentMethods: z
           .array(fulfillmentMethodSchema)
           .min(1)
@@ -290,9 +355,9 @@ export function registerGoLiveTools(server: McpServer): void {
       },
     },
     async ({ locationId, fulfillmentMethods }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         await admin.request(`/api/v1/locations/${id}/fulfillment-methods`, {
           method: 'PATCH',
           body: { fulfillmentMethods },
@@ -311,13 +376,17 @@ export function registerGoLiveTools(server: McpServer): void {
       title: 'List Crave Up subscription plans',
       description:
         'List available subscription plans (name, price, billing interval, trial). Use the priceId ' +
-        'with start_subscription_checkout. Requires craveup login.',
+        'with start_subscription_checkout. Production only; sandbox development does not require ' +
+        'a subscription. Requires craveup login.',
       inputSchema: {},
     },
     async () =>
-      run(async () => {
-        const admin = await adminClient();
-        return admin.request<{ plans: unknown[] }>('/api/v1/stripe/subscription-plans');
+      run(config.environment, async () => {
+        requireProductionCommercialSetup(config);
+        const admin = await adminClient(config);
+        return admin.request<{ plans: unknown[] }>(
+          '/api/v1/stripe/subscription-plans',
+        );
       }),
   );
 
@@ -328,22 +397,29 @@ export function registerGoLiveTools(server: McpServer): void {
       description:
         'Create a Stripe Checkout URL for the chosen plan. Give the URL to the user to open in a ' +
         'browser — card entry cannot be automated. After payment, poll get_onboarding_status until ' +
-        'the subscription step completes (webhook latency of a few seconds). Requires craveup login.',
+        'the subscription step completes (webhook latency of a few seconds). Production only; ' +
+        'sandbox development does not require a subscription. Requires craveup login.',
       inputSchema: {
         priceId: z.string().min(1).describe('From list_subscription_plans'),
         returnUrl: z
           .string()
           .url()
           .optional()
-          .describe('Where Stripe redirects after checkout; defaults to the dashboard'),
+          .describe(
+            'Where Stripe redirects after checkout; defaults to the dashboard',
+          ),
       },
     },
     async ({ priceId, returnUrl }) =>
-      run(async () => {
-        const admin = await adminClient();
+      run(config.environment, async () => {
+        requireProductionCommercialSetup(config);
+        const admin = await adminClient(config);
         const { url } = await admin.request<{ url: string }>(
           '/api/v1/stripe/subscription-checkout',
-          { method: 'POST', body: { priceId, returnUrl } },
+          {
+            method: 'POST',
+            body: { priceId, returnUrl },
+          },
         );
         return {
           url,

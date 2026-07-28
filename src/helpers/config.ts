@@ -1,20 +1,31 @@
+import { resolveCraveEnvironment, validateApiKeyEnvironment, type CraveEnvironment } from 'craveup/environment';
+
 export interface CraveMcpConfig {
+  environment: CraveEnvironment;
   apiKey?: string;
   baseUrl: string;
+  adminBaseUrl: string;
+  dashboardBaseUrl: string;
+  oauthIssuer: string;
+  expectedApiKeyPrefix: 'crv_test_' | 'crv_live_';
   defaultLocationId?: string;
 }
 
-export const DEFAULT_BASE_URL = 'https://api.craveup.com';
-
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): CraveMcpConfig {
+  const profile = resolveCraveEnvironment(env, { requireExplicit: true });
   const apiKey = env.CRAVEUP_API_KEY?.trim() || undefined;
-  if (apiKey && !apiKey.startsWith('crv_')) {
-    throw new Error('CRAVEUP_API_KEY must be a Crave merchant API key (crv_test_… or crv_live_…).');
+  if (apiKey) {
+    validateApiKeyEnvironment(apiKey, profile);
   }
 
   return {
+    environment: profile.environment,
     apiKey,
-    baseUrl: (env.CRAVEUP_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    baseUrl: profile.apiBaseUrl,
+    adminBaseUrl: profile.adminApiBaseUrl,
+    dashboardBaseUrl: profile.dashboardBaseUrl,
+    oauthIssuer: profile.oauthIssuer,
+    expectedApiKeyPrefix: profile.expectedApiKeyPrefix,
     defaultLocationId: env.CRAVEUP_LOCATION_ID || undefined,
   };
 }

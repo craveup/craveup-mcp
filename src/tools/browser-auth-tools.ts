@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { beginBrowserLogin, type BrowserLoginSession } from 'craveup/auth';
 import { z } from 'zod';
+import type { CraveMcpConfig } from '../helpers/config.js';
 
 type ToolResult = {
   content: { type: 'text'; text: string }[];
@@ -15,7 +16,12 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
 /**
@@ -23,7 +29,7 @@ const fail = (error: unknown): ToolResult => ({
  * the agent a Crave Up URL it can open for the user; the second completes the
  * loopback callback and persists the same keychain session used by the CLI.
  */
-export function registerBrowserAuthTools(server: McpServer): void {
+export function registerBrowserAuthTools(server: McpServer, config: CraveMcpConfig): void {
   server.registerTool(
     'start_crave_auth',
     {
@@ -38,6 +44,9 @@ export function registerBrowserAuthTools(server: McpServer): void {
         pendingLogin?.cancel();
         pendingLogin = await beginBrowserLogin();
         return ok({
+          environment: config.environment,
+          dashboardUrl: config.dashboardBaseUrl,
+          oauthIssuer: config.oauthIssuer,
           authorizationUrl: pendingLogin.authorizeUrl,
           callbackUrl: pendingLogin.redirectUri,
           nextTool: 'complete_crave_auth',
@@ -62,17 +71,16 @@ export function registerBrowserAuthTools(server: McpServer): void {
     async () => {
       const login = pendingLogin;
       if (!login) {
-        return fail(
-          new Error('No browser login is pending. Call start_crave_auth and open its URL first.'),
-        );
+        return fail(new Error('No browser login is pending. Call start_crave_auth and open its URL first.'));
       }
 
       try {
         const credentials = await login.complete();
-        const identity =
-          credentials.user.email ?? credentials.user.name ?? credentials.user.userId;
+        const identity = credentials.user.email ?? credentials.user.name ?? credentials.user.userId;
         return ok({
           signedIn: true,
+          environment: config.environment,
+          dashboardUrl: config.dashboardBaseUrl,
           identity,
           message: 'Crave Up authentication is ready for both MCP and the CLI.',
         });
@@ -95,7 +103,7 @@ export function registerBrowserAuthTools(server: McpServer): void {
       const hadPendingLogin = Boolean(pendingLogin);
       pendingLogin?.cancel();
       pendingLogin = null;
-      return ok({ canceled: hadPendingLogin });
+      return ok({ canceled: hadPendingLogin, environment: config.environment });
     },
   );
 }

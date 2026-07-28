@@ -6,10 +6,16 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from '../../src/index.js';
+import type { CraveMcpConfig } from '../../src/helpers/config.js';
 
-const config = {
+const config: CraveMcpConfig = {
+  environment: 'sandbox',
   apiKey: 'crv_test_key',
   baseUrl: 'https://api.example.com',
+  adminBaseUrl: 'https://admin.example.com',
+  dashboardBaseUrl: 'https://sandbox.dashboard.craveup.com',
+  oauthIssuer: 'https://refined-mosquito-31.clerk.accounts.dev',
+  expectedApiKeyPrefix: 'crv_test_',
   defaultLocationId: 'loc-default',
 };
 
@@ -27,6 +33,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('CRAVEUP_OAUTH_ISSUER', 'https://test-no-session.invalid');
   vi.stubEnv('CRAVEUP_DISABLE_CLI_SESSION', 'true');
+  vi.stubEnv('CRAVEUP_ENVIRONMENT', 'sandbox');
 
   const server = createServer(config);
   client = new Client({ name: 'test-client', version: '0.0.1' });
@@ -89,7 +96,10 @@ describe('tool registry', () => {
 describe('browser authentication tools', () => {
   it('returns an OAuth URL for an agent to open and supports cancellation', async () => {
     try {
-      const started = await client.callTool({ name: 'start_crave_auth', arguments: {} });
+      const started = await client.callTool({
+        name: 'start_crave_auth',
+        arguments: {},
+      });
       expect(started.isError).toBeFalsy();
 
       const payload = JSON.parse(textOf(started));
@@ -99,13 +109,19 @@ describe('browser authentication tools', () => {
       expect(authorizationUrl.searchParams.get('code_challenge_method')).toBe('S256');
       expect(payload.nextTool).toBe('complete_crave_auth');
     } finally {
-      const canceled = await client.callTool({ name: 'cancel_crave_auth', arguments: {} });
+      const canceled = await client.callTool({
+        name: 'cancel_crave_auth',
+        arguments: {},
+      });
       expect(JSON.parse(textOf(canceled)).canceled).toBe(true);
     }
   });
 
   it('explains the required start step when completion has no pending login', async () => {
-    const result = await client.callTool({ name: 'complete_crave_auth', arguments: {} });
+    const result = await client.callTool({
+      name: 'complete_crave_auth',
+      arguments: {},
+    });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('start_crave_auth');
   });
@@ -140,8 +156,14 @@ describe('discount tools', () => {
       startDate: '2026-07-20',
       expireDate: '2026-12-31',
     };
-    const created = await client.callTool({ name: 'create_order_discount', arguments: args });
-    const duplicate = await client.callTool({ name: 'create_order_discount', arguments: args });
+    const created = await client.callTool({
+      name: 'create_order_discount',
+      arguments: args,
+    });
+    const duplicate = await client.callTool({
+      name: 'create_order_discount',
+      arguments: args,
+    });
 
     expect(JSON.parse(textOf(created)).created).toBe(true);
     expect(JSON.parse(textOf(duplicate)).created).toBe(false);
@@ -249,27 +271,29 @@ describe('mobile release tools', () => {
 });
 
 describe('sandbox tools', () => {
-  it('refuses the analytics seed without explicit sandbox mode', async () => {
+  it('refuses the analytics seed in production mode', async () => {
     vi.stubEnv('CRAVEUP_ACCESS_TOKEN', 'test-admin-token');
-    vi.stubEnv('CRAVEUP_ADMIN_BASE_URL', 'http://localhost:4708');
+    config.environment = 'production';
 
-    const result = await client.callTool({
-      name: 'seed_sandbox_analytics',
-      arguments: {
-        locationId: 'loc-dev',
-        confirmationSlug: 'alvins-test-hospitality-group',
-      },
-    });
+    try {
+      const result = await client.callTool({
+        name: 'seed_sandbox_analytics',
+        arguments: {
+          locationId: 'loc-dev',
+          confirmationSlug: 'alvins-test-hospitality-group',
+        },
+      });
 
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('CRAVEUP_SANDBOX_MODE=true');
-    expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('CRAVEUP_ENVIRONMENT=sandbox');
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      config.environment = 'sandbox';
+    }
   });
 
   it('POSTs the analytics seed through the sandbox admin API', async () => {
     vi.stubEnv('CRAVEUP_ACCESS_TOKEN', 'test-admin-token');
-    vi.stubEnv('CRAVEUP_ADMIN_BASE_URL', 'http://localhost:4708');
-    vi.stubEnv('CRAVEUP_SANDBOX_MODE', 'true');
     fetchMock.mockResolvedValueOnce(jsonResponse(201, { organization: "Alvin's Test Hospitality Group" }));
 
     const result = await client.callTool({
@@ -282,7 +306,7 @@ describe('sandbox tools', () => {
 
     expect(result.isError).toBeFalsy();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('http://localhost:4708/api/v1/locations/loc-dev/analytics/demo-seed');
+    expect(url).toBe('https://admin.example.com/api/v1/locations/loc-dev/analytics/demo-seed');
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer test-admin-token');
     expect(JSON.parse(init.body)).toEqual({
@@ -489,9 +513,30 @@ describe('onboarding tools', () => {
 
   it('whoami confirms auth without returning any token material', async () => {
     vi.stubEnv('CRAVEUP_ACCESS_TOKEN', 'secret-access-token');
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, {
+        orgId: 'org_123',
+        merchantId: 'merchant_123',
+        locations: [{ id: 'loc-default', name: 'Demo Bistro' }],
+      }),
+    );
     const result = await client.callTool({ name: 'whoami', arguments: {} });
     expect(result.isError).toBeFalsy();
-    expect(JSON.parse(textOf(result))).toEqual({ signedIn: true, source: 'env' });
+    expect(JSON.parse(textOf(result))).toMatchObject({
+      environment: 'sandbox',
+      signedIn: true,
+      source: 'env',
+      endpoints: {
+        dashboard: 'https://sandbox.dashboard.craveup.com',
+        api: 'https://api.example.com',
+        adminApi: 'https://admin.example.com',
+        oauthIssuer: 'https://refined-mosquito-31.clerk.accounts.dev',
+      },
+      sessionContext: {
+        orgId: 'org_123',
+        merchantId: 'merchant_123',
+      },
+    });
     expect(textOf(result)).not.toContain('secret-access-token');
   });
 });
@@ -501,21 +546,27 @@ describe('check_storefront_readiness', () => {
     fetchMock
       .mockResolvedValueOnce(
         jsonResponse(200, {
-          menus: [{ isActive: true, categories: [{ products: [{ id: 'p1' }] }] }],
+          menus: [
+            { isActive: true, categories: [{ products: [{ id: 'p1' }] }] },
+          ],
         }),
       )
       .mockResolvedValueOnce(
         jsonResponse(201, {
-          errorMessage: 'Restaurant is closed. Scheduled orders are not allowed.',
+          errorMessage:
+            'Restaurant is closed. Scheduled orders are not allowed.',
         }),
       )
       .mockResolvedValueOnce(
         jsonResponse(200, {
           locationId: 'loc-default',
           stripe: {
-            connected: true,
+            connected: false,
             chargesEnabled: false,
             detailsSubmitted: false,
+            mode: 'test',
+            checkoutReady: true,
+            usesPlatformTestPayments: true,
           },
           square: { connected: false },
         }),
@@ -531,8 +582,13 @@ describe('check_storefront_readiness', () => {
     expect(payload.ready).toBe(false);
     expect(payload.checks.menu.ok).toBe(true);
     expect(payload.checks.ordering.ok).toBe(false);
-    expect(payload.checks.payments.ok).toBe(false);
-    expect(payload.nextSteps.length).toBe(2);
+    expect(payload.checks.payments.ok).toBe(true);
+    expect(payload.checks.payments.detail.toLowerCase()).toContain(
+      'platform test payments',
+    );
+    expect(payload.nextSteps).toEqual([
+      'open_location_for_orders or update_store_hours + set_takeout_enabled',
+    ]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
@@ -629,11 +685,11 @@ describe('go-live tools', () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(200, {
         steps: [
-          { id: 'subscription', isCompleted: false },
+          { id: 'subscription', isCompleted: true, required: false },
           {
             id: 'business-information',
-            isCompleted: false,
-            outstandingRequirements: ['Bank account for payouts', 'Representative date of birth'],
+            isCompleted: true,
+            required: false,
           },
           { id: 'address', isCompleted: false },
           { id: 'hours', isCompleted: true },
@@ -653,15 +709,16 @@ describe('go-live tools', () => {
     expect(result.isError).toBeFalsy();
     const payload = JSON.parse(textOf(result));
     expect(payload.allStepsCompleted).toBe(false);
-    const subscription = payload.steps.find((s: { id: string }) => s.id === 'subscription');
-    expect(subscription.nextAction).toContain('start_subscription_checkout');
+    const subscription = payload.steps.find(
+      (s: { id: string }) => s.id === 'subscription',
+    );
+    expect(subscription.nextAction).toBeUndefined();
     const hours = payload.steps.find((s: { id: string }) => s.id === 'hours');
     expect(hours.nextAction).toBeUndefined();
-    const businessInformation = payload.steps.find((s: { id: string }) => s.id === 'business-information');
-    expect(businessInformation.outstandingRequirements).toEqual([
-      'Bank account for payouts',
-      'Representative date of birth',
-    ]);
+    const businessInformation = payload.steps.find(
+      (s: { id: string }) => s.id === 'business-information',
+    );
+    expect(businessInformation.nextAction).toBeUndefined();
 
     const [url] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://admin.example.com/api/v1/onboarding-steps');
@@ -811,37 +868,25 @@ describe('go-live tools', () => {
     });
   });
 
-  it('start_subscription_checkout returns the hosted URL with instructions', async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(200, {
-        url: 'https://checkout.stripe.com/c/pay/cs_test_123',
-      }),
-    );
-
+  it('start_subscription_checkout explains that sandbox does not require a subscription', async () => {
     const result = await client.callTool({
       name: 'start_subscription_checkout',
       arguments: { priceId: 'price_123' },
     });
 
-    expect(result.isError).toBeFalsy();
-    const payload = JSON.parse(textOf(result));
-    expect(payload.url).toContain('checkout.stripe.com');
-    expect(payload.instructions).toContain('browser');
-
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('https://admin.example.com/api/v1/stripe/subscription-checkout');
-    expect(JSON.parse(init.body)).toEqual({ priceId: 'price_123' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('not required in sandbox');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('list_subscription_plans surfaces API errors', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(401, { message: 'Invalid session or API Key' }));
-
+  it('list_subscription_plans skips billing in sandbox', async () => {
     const result = await client.callTool({
       name: 'list_subscription_plans',
       arguments: {},
     });
 
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('Invalid session or API Key');
+    expect(textOf(result)).toContain('not required in sandbox');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

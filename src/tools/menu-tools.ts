@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { CraveClient } from '../clients/crave-client.js';
 import { evaluateStorefrontReadiness } from '../handlers/readiness.js';
 import { GUIDE_TOPICS, GUIDES, type GuideTopic } from '../handlers/guides.js';
+import type { CraveMcpConfig } from '../helpers/config.js';
 import { availabilityEnum, menuImportInput, priceString } from '../helpers/schemas.js';
 
 type ToolResult = {
@@ -37,7 +38,11 @@ interface MenuEditorProduct {
   modifierIds: string[];
 }
 
-export function registerTools(server: McpServer, client: CraveClient): void {
+export function registerTools(
+  server: McpServer,
+  client: CraveClient,
+  config: CraveMcpConfig,
+): void {
   server.registerTool(
     'import_menu',
     {
@@ -208,14 +213,18 @@ export function registerTools(server: McpServer, client: CraveClient): void {
       title: 'Check if a location can accept storefront orders',
       description:
         'Hybrid wizard readiness probe: verifies menu has products, takeout ordering session ' +
-        'can start (hours/takeout gates), and Stripe chargesEnabled for checkout. Does not use ' +
-        'dashboard isOnboardingCompleted — payment readiness is the critical checkout gate. ' +
+        'can start (hours/takeout gates), and payment readiness for the selected environment. ' +
+        'Sandbox uses platform test payments without merchant Stripe onboarding; production ' +
+        'requires Stripe chargesEnabled. Does not use dashboard isOnboardingCompleted. ' +
         'Requires CRAVEUP_API_KEY.',
       inputSchema: {
         locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
       },
     },
-    async ({ locationId }) => run(() => evaluateStorefrontReadiness(client, locationId)),
+    async ({ locationId }) =>
+      run(() =>
+        evaluateStorefrontReadiness(client, config.environment, locationId),
+      ),
   );
 
   server.registerTool(

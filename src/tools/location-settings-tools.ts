@@ -7,6 +7,7 @@ import {
   resolveLocationId,
   type DaySchedule,
 } from '../handlers/location-settings.js';
+import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
 type ToolResult = {
@@ -20,18 +21,26 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
-const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
+const run = async (environment: CraveMcpConfig['environment'], fn: () => Promise<unknown>): Promise<ToolResult> => {
   try {
-    return ok(await fn());
+    const payload = await fn();
+    return ok(
+      payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? { environment, ...payload }
+        : { environment, data: payload },
+    );
   } catch (error) {
     return fail(error);
   }
 };
-
-const DEFAULT_ADMIN_API = 'https://api.craveup.com';
 
 const timeSchema = z.string().regex(/^(1[0-2]|0?[1-9]):[0-5][0-9] (AM|PM)$/);
 
@@ -48,16 +57,12 @@ const dayScheduleSchema = z.object({
 
 const hoursPresetSchema = z.enum(['always_open', 'business_9am_10pm', 'custom']);
 
-async function adminClient(): Promise<CraveAdminClient> {
+async function adminClient(config: CraveMcpConfig): Promise<CraveAdminClient> {
   const token = await resolveAccessToken();
-  const baseUrl = (process.env.CRAVEUP_ADMIN_BASE_URL ?? DEFAULT_ADMIN_API).replace(/\/+$/, '');
-  return new CraveAdminClient(baseUrl, token);
+  return new CraveAdminClient(config.adminBaseUrl, token);
 }
 
-function resolveSchedule(
-  preset: z.infer<typeof hoursPresetSchema>,
-  schedule?: DaySchedule[],
-): DaySchedule[] {
+function resolveSchedule(preset: z.infer<typeof hoursPresetSchema>, schedule?: DaySchedule[]): DaySchedule[] {
   if (preset === 'custom') {
     if (!schedule || schedule.length !== 7) {
       throw new Error('preset "custom" requires a 7-day schedule array.');
@@ -86,14 +91,11 @@ interface LocationSettings {
   };
 }
 
-async function fetchLocationSettings(
-  admin: CraveAdminClient,
-  locationId: string,
-): Promise<LocationSettings> {
+async function fetchLocationSettings(admin: CraveAdminClient, locationId: string): Promise<LocationSettings> {
   return admin.request<LocationSettings>(`/api/v1/locations/${locationId}/settings`);
 }
 
-export function registerLocationSettingsTools(server: McpServer): void {
+export function registerLocationSettingsTools(server: McpServer, config: CraveMcpConfig): void {
   server.registerTool(
     'get_location_settings',
     {
@@ -106,9 +108,9 @@ export function registerLocationSettingsTools(server: McpServer): void {
       },
     },
     async ({ locationId }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const location = await fetchLocationSettings(admin, id);
         return {
           locationId: id,
@@ -139,9 +141,9 @@ export function registerLocationSettingsTools(server: McpServer): void {
       },
     },
     async ({ locationId, preset, schedule }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const resolvedSchedule = resolveSchedule(preset, schedule);
         await admin.request(`/api/v1/locations/${id}/store-hours`, {
           method: 'PATCH',
@@ -175,9 +177,9 @@ export function registerLocationSettingsTools(server: McpServer): void {
       },
     },
     async ({ locationId, enabled, taxRate, taxRateInclusive }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const current = await fetchLocationSettings(admin, id);
         await admin.request(`/api/v1/locations/${id}/tax-settings-and-other`, {
           method: 'PATCH',
@@ -190,9 +192,7 @@ export function registerLocationSettingsTools(server: McpServer): void {
         return {
           locationId: id,
           isScheduledOrdersAllowed: enabled,
-          message: enabled
-            ? 'Scheduled orders enabled'
-            : 'Scheduled orders disabled',
+          message: enabled ? 'Scheduled orders enabled' : 'Scheduled orders disabled',
         };
       }),
   );
@@ -210,14 +210,12 @@ export function registerLocationSettingsTools(server: McpServer): void {
       },
     },
     async ({ locationId, enabled }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const current = await fetchLocationSettings(admin, id);
         const schedule =
-          current.schedule && current.schedule.length === 7
-            ? current.schedule
-            : buildAlwaysOpenSchedule();
+          current.schedule && current.schedule.length === 7 ? current.schedule : buildAlwaysOpenSchedule();
 
         await admin.request(`/api/v1/locations/${id}/takeout-settings`, {
           method: 'PATCH',
@@ -248,9 +246,9 @@ export function registerLocationSettingsTools(server: McpServer): void {
       },
     },
     async ({ locationId }) =>
-      run(async () => {
+      run(config.environment, async () => {
         const id = resolveLocationId(locationId);
-        const admin = await adminClient();
+        const admin = await adminClient(config);
         const current = await fetchLocationSettings(admin, id);
         const schedule = buildAlwaysOpenSchedule();
 

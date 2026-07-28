@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { checkMenu, checkOrdering, checkPayments, countMenuProducts } from '../../src/handlers/readiness.js';
+import {
+  checkMenu,
+  checkOrdering,
+  checkPayments,
+  countMenuProducts,
+} from '../../src/handlers/readiness.js';
 
 describe('readiness helpers', () => {
   it('counts products across menus', () => {
@@ -29,19 +34,44 @@ describe('readiness helpers', () => {
   });
 
   it('requires chargesEnabled for payments', () => {
-    const ready = checkPayments({
-      connected: true,
-      chargesEnabled: true,
-      detailsSubmitted: true,
-    });
+    const ready = checkPayments(
+      {
+        connected: true,
+        chargesEnabled: true,
+        detailsSubmitted: true,
+        mode: 'live',
+      },
+      'production',
+    );
     expect(ready.ok).toBe(true);
 
-    const pending = checkPayments({
-      connected: true,
-      chargesEnabled: false,
-      detailsSubmitted: false,
-    });
+    const pending = checkPayments(
+      {
+        connected: true,
+        chargesEnabled: false,
+        detailsSubmitted: false,
+        mode: 'live',
+      },
+      'production',
+    );
     expect(pending.ok).toBe(false);
     expect(pending.hint).toContain('integrations add stripe');
+  });
+
+  it('accepts platform test payments in sandbox without Connect onboarding', () => {
+    const ready = checkPayments(
+      {
+        connected: false,
+        chargesEnabled: false,
+        detailsSubmitted: false,
+        mode: 'test',
+        checkoutReady: true,
+        usesPlatformTestPayments: true,
+      },
+      'sandbox',
+    );
+
+    expect(ready.ok).toBe(true);
+    expect(ready.detail).toContain('without merchant Stripe onboarding');
   });
 });

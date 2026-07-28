@@ -25,12 +25,16 @@ src/
 
 | Mode | Env / source | Used by |
 |------|--------------|---------|
-| CLI session | macOS keychain or `~/.config/craveup/credentials.json` (or `CRAVEUP_ACCESS_TOKEN`) | onboarding, go-live, location settings |
+| CLI session | Environment-namespaced macOS keychain or `~/.config/craveup/credentials.<environment>.json` (or `CRAVEUP_ACCESS_TOKEN`) | onboarding, go-live, location settings |
 | Merchant API key | `CRAVEUP_API_KEY` | menu, discounts, readiness |
 | Expo robot token | `EXPO_TOKEN` | mobile release tools |
 
 ## Design decisions
 
+- **One explicit environment profile** — MCP startup requires
+  `CRAVEUP_ENVIRONMENT=sandbox|production`. Dashboard, public/admin APIs, Clerk issuer/client,
+  expected API-key prefix, and credential storage are resolved together; mismatches fail before a
+  network request.
 - **Idempotent writes** — `import_menu`, `create_order_discount`, and `seed_sandbox_analytics` are safe to re-run; re-invocation returns the existing resource instead of duplicating.
-- **Guarded paid/destructive operations** — `start_mobile_release` requires an exact confirmation phrase; location deletion is a recoverable soft-archive; sandbox seeding refuses to run without explicit dev-environment guards (`CRAVEUP_SANDBOX_MODE`, non-production admin URL).
+- **Guarded paid/destructive operations** — `start_mobile_release` requires an exact confirmation phrase; location deletion is a recoverable soft-archive; sandbox seeding refuses to run unless the active profile is `sandbox`.
 - **Server-side heavy lifting** — geocoding, slug management, and Stripe Checkout session creation happen in the Crave API; the MCP layer stays thin.

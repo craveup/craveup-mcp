@@ -8,9 +8,10 @@ branded ordering app in one chat session.
 | Phase | Who handles it | What |
 | --- | --- | --- |
 | Operational setup | **MCP + CLI** | Org, API key, .env, menu, store hours, address, ordering methods |
-| Readiness checks | **MCP** | \`check_storefront_readiness\` before declaring "live" |
-| KYC / AML / banking | **Stripe-hosted** | \`craveup integrations add stripe\` — never automate in MCP |
-| Subscription | **Stripe Checkout** | \`start_subscription_checkout\` — user pays in the browser |
+| Sandbox checkout | **Crave platform test Stripe account** | Test cards and order webhooks; no merchant KYC or subscription |
+| Production readiness | **MCP** | \`check_storefront_readiness\` before declaring "live" |
+| Production KYC / banking | **Stripe-hosted** | \`craveup integrations add stripe\` — never automate in MCP |
+| Production subscription | **Stripe Checkout** | \`start_subscription_checkout\` — user pays in the browser |
 | Dashboard checklist | **MCP** | \`get_onboarding_status\` — all 6 steps completable from MCP/CLI |
 
 ## Prerequisites
@@ -32,10 +33,11 @@ branded ordering app in one chat session.
 | 7 | \`set_location_address\` | Street address (server geocodes; no lat/lng needed) |
 | 8 | \`update_store_hours\` | Hours preset or custom 7-day schedule |
 | 9 | \`set_fulfillment_methods\` | Pickup / table / delivery / room service |
-| 10 | When the merchant chooses go-live: \`list_subscription_plans\` + \`start_subscription_checkout\` | User pays in the browser |
-| 11 | If payments pending | \`craveup integrations add stripe\` → Stripe-hosted KYC |
-| 12 | \`check_storefront_readiness\` | Re-run until \`ready: true\` |
-| 13 | (coding agent) | \`npx expo start --ios\` / deploy |
+| 10 | In sandbox | Place test orders immediately with Stripe test cards; no Connect onboarding |
+| 11 | When the merchant chooses production go-live: \`list_subscription_plans\` + \`start_subscription_checkout\` | User pays in the browser |
+| 12 | If production payments are pending | \`craveup integrations add stripe\` → Stripe-hosted KYC |
+| 13 | \`check_storefront_readiness\` | Re-run until \`ready: true\` for the selected environment |
+| 14 | (coding agent) | \`npx expo start --ios\` / deploy |
 
 Tip: the whole flow is also available interactively as \`craveup onboard\` in the CLI.
 
@@ -43,7 +45,8 @@ Tip: the whole flow is also available interactively as \`craveup onboard\` in th
 
 - **Menu** — at least one product on the live menu API
 - **Ordering** — POST ordering-sessions succeeds (hours, takeout, scheduled orders)
-- **Payments** — Stripe \`chargesEnabled: true\` (KYC via Stripe Connect link)
+- **Sandbox payments** — platform test PaymentIntent succeeds; no connected account
+- **Production payments** — merchant Stripe \`chargesEnabled: true\` (KYC via Stripe Connect)
 
 \`isOnboardingCompleted\` in the dashboard is **not** checked here.
 
