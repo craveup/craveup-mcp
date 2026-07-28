@@ -9,7 +9,7 @@
 [![Tools](https://img.shields.io/badge/Tools-37-green.svg)](#available-tools)
 [![Entities](https://img.shields.io/badge/Entities-10-orange.svg)](#entities)
 [![Checks](https://img.shields.io/badge/Checks%20%26%20Guides-6-purple.svg)](#checks--guides)
-[![Tests](https://img.shields.io/badge/Tests-62%20passing-brightgreen.svg)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-63%20passing-brightgreen.svg)](#testing)
 
 [Quick Start](#quick-start) | [Available Tools](#available-tools) | [Authentication](#authentication) | [Documentation](#documentation)
 
@@ -28,7 +28,7 @@ This MCP server provides Crave platform integration for Claude Code, Cursor, and
 - **Idempotent Writes** — menu imports, discount creation, and sandbox seeding are safe to re-run
 - **Guarded Mobile Releases** — internal TestFlight only; paid EAS work requires a scoped Expo token plus explicit confirmation, and public App Store release remains human-controlled
 - **TypeScript** — full type safety with Zod validation
-- **Tested** — Vitest suite (60 tests) covering tools, clients, config, auth, and readiness logic
+- **Tested** — Vitest suite (63 tests) covering tools, clients, config, auth, and readiness logic
 
 > Note: this is a local MCP server. It runs as a stdio subprocess on the developer's machine. An agent can start secure Crave Up browser sign-in/sign-up through `start_crave_auth`; the resulting session is shared with the CLI.
 
@@ -396,7 +396,7 @@ src/
 └── index.ts         # Server assembly + tool registration
 
 tests/
-└── unit/            # Vitest suites (58 tests)
+└── unit/            # Vitest suites (63 tests)
 
 docs/
 ├── ARCHITECTURE.md  # Layers, auth modes & design decisions

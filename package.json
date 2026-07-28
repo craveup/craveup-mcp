@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "craveup": "workspace:*",
+    "@craveup/cli": "workspace:*",
     "zod": "^3.25.76"
   },
   "devDependencies": {
