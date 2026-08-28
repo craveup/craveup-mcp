@@ -5,11 +5,8 @@
 **A Model Context Protocol (MCP) server that lets AI agents onboard restaurant brands and manage [Crave](https://craveup.com) menus, storefronts, and mobile releases — entirely from natural language in chat**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
-[![npm](https://img.shields.io/badge/npm-%40craveup%2Fmcp%400.6.0-red.svg)](https://www.npmjs.com/package/@craveup/mcp)
-[![Tools](https://img.shields.io/badge/Tools-37-green.svg)](#available-tools)
-[![Entities](https://img.shields.io/badge/Entities-10-orange.svg)](#entities)
-[![Checks](https://img.shields.io/badge/Checks%20%26%20Guides-6-purple.svg)](#checks--guides)
-[![Tests](https://img.shields.io/badge/Tests-63%20passing-brightgreen.svg)](#testing)
+[![npm](https://img.shields.io/npm/v/@craveup/mcp?label=npm)](https://www.npmjs.com/package/@craveup/mcp)
+[![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](#testing)
 
 [Quick Start](#quick-start) | [Available Tools](#available-tools) | [Authentication](#authentication) | [Documentation](#documentation)
 
@@ -23,12 +20,12 @@ This MCP server provides Crave platform integration for Claude Code, Cursor, and
 
 ### Key Features
 
-- **37 Tools in 9 Categories** — browser auth, onboarding, go-live, location settings, menus, discounts, readiness checks, mobile releases, sandbox data
+- **Lifecycle Tooling** — browser auth, onboarding, go-live, location settings, menus, discounts, readiness checks, mobile releases, and sandbox data
 - **Natural-Language Onboarding** — _"hook up this repo for Demo Bistro"_ → login → create org → wire `.env` → import menu → run iOS
 - **Idempotent Writes** — menu imports, discount creation, and sandbox seeding are safe to re-run
 - **Guarded Mobile Releases** — internal TestFlight only; paid EAS work requires a scoped Expo token plus explicit confirmation, and public App Store release remains human-controlled
 - **TypeScript** — full type safety with Zod validation
-- **Tested** — Vitest suite (63 tests) covering tools, clients, config, auth, and readiness logic
+- **Tested** — Vitest coverage for tools, clients, config, auth, and readiness logic
 
 > Note: this is a local MCP server. It runs as a stdio subprocess on the developer's machine. An agent can start secure Crave Up browser sign-in/sign-up through `start_crave_auth`; the resulting session is shared with the CLI.
 
@@ -42,7 +39,10 @@ This MCP server provides Crave platform integration for Claude Code, Cursor, and
 
 ```bash
 # From npm (published package)
-npx -y @craveup/mcp
+CRAVEUP_ENVIRONMENT=sandbox npx -y @craveup/mcp
+
+# Inspect the executable without configuring credentials
+npx -y @craveup/mcp --help
 
 # Or from the monorepo
 pnpm --filter @craveup/mcp build   # compiles to dist/
@@ -135,12 +135,12 @@ Agent sequence:
 
 1. `whoami` — confirm the shared session
 2. If needed: `start_crave_auth` → open its URL → `complete_crave_auth`
-3. `create_organization({ name: "Demo Bistro", mintApiKey: true })`
-4. `connect_project({ projectPath: "…/demo-bistro", apiKey, locationId })`
+3. Create the organization in Business Manager while MCP organization creation is idempotency-blocked; create any scoped private key there, never through chat
+4. `connect_project({ projectPath: "…/demo-bistro", locationId })`
 5. `import_menu(…)` from the restaurant source
 6. Run the storefront or iOS app locally
-7. Place sandbox test orders immediately; no merchant Stripe Connect account or subscription is required
-8. Only when the merchant chooses to launch: switch to production and complete subscription and payment onboarding
+7. Exercise menu, fulfillment, and cart flows in sandbox; ordinary Stripe payment admission remains cutover locked
+8. Only after direct-charge activation and an explicit production decision: switch environments and complete subscription and payment onboarding
 
 ---
 
@@ -170,10 +170,11 @@ CRUD-style operations are available for the following entity types:
 | Check | Tool Name | Description |
 |-------|-----------|-------------|
 | **Go-live Status** | `get_onboarding_status` | The dashboard's 6 go-live steps with completion state + next actions |
-| **Storefront Readiness** | `check_storefront_readiness` | Sandbox: menu, ordering, and platform test checkout. Production: menu, ordering, and merchant Stripe `chargesEnabled` |
+| **Storefront Readiness** | `check_storefront_readiness` | Reads `ordering-readiness` without creating a cart; reports payment configuration without proving admission |
 | **Mobile Release Readiness** | `check_mobile_release_readiness` | Read-only Expo/EAS preflight for internal releases |
 | **Onboarding Flow** | `get_onboarding_flow` | NL checklist: login → create org → connect repo → import menu → run |
 | **Session** | `whoami` | Verify the `craveup login` session is readable |
+| **MCP Compatibility** | `get_mcp_capabilities` | Runtime versions, policy digest, and fail-closed compatibility blockers |
 | **Integration Guide** | `get_integration_guide` | Crave.js implementation guidance: storefront, menu display, checkout |
 
 ---
@@ -198,8 +199,17 @@ CRUD-style operations are available for the following entity types:
 |------|-------------|
 | `get_onboarding_flow` | NL checklist: login → create org → connect repo → import menu → run |
 | `whoami` | Verify the `craveup login` session is readable |
-| `create_organization` | Create merchant + location; `mintApiKey: true` returns a storefront key |
-| `connect_project` | Write `EXPO_PUBLIC_CRAVEUP_*` into an Expo app's `.env` (validates the project path is a real directory) |
+| `create_organization` | Create merchant + location without minting or returning a plaintext API key |
+| `connect_project` | Write the public API origin and location ID into an Expo app's `.env`; remove legacy browser keys |
+
+</details>
+
+<details>
+<summary><strong>Runtime and Policy Tools</strong></summary>
+
+| Tool | Description |
+|------|-------------|
+| `get_mcp_capabilities` | Return the MCP version, tool-policy digest, and unavailable compatibility evidence without credentials |
 
 </details>
 
@@ -265,9 +275,16 @@ CRUD-style operations are available for the following entity types:
 
 | Tool | Description |
 |------|-------------|
-| `check_storefront_readiness` | Environment-aware gate: platform test checkout in sandbox; merchant Stripe `chargesEnabled` in production |
+| `check_storefront_readiness` | Side-effect-free `ordering-readiness` GET without creating a cart; reports payment configuration without proving admission |
 
 </details>
+
+The readiness tool reads the published menu and ordering availability, then reads
+private integration status for payment configuration. It does not create a cart
+or a PaymentIntent. During the current direct-charge cutover, a configured Stripe
+integration still reports `ready: false`: ordinary Stripe checkout in sandbox and
+production fails closed with `STRIPE_DIRECT_CHARGE_CUTOVER_INCOMPLETE`. Surface
+checkout as temporarily unavailable and do not retry or bypass that response.
 
 <details>
 <summary><strong>Mobile Release Tools</strong></summary>
@@ -314,23 +331,23 @@ For daily development, register two named MCP servers instead of mutating one
 server's environment in-process:
 
 - `craveup-sandbox`: build the storefront, configure menus and locations, and
-  place test orders through Crave's platform Stripe test account without
-  merchant Connect onboarding or a subscription.
+  exercise catalog and cart flows without crossing into live data. Stripe payment
+  admission remains hard locked during the direct-charge cutover.
 - `craveup-production`: use the live dashboard and live API-key namespace.
-  Dashboard and setup tools remain usable before onboarding is complete, but
-  accepting real payments still requires the subscription, Stripe Connect KYC,
-  and banking steps shown by `get_onboarding_status`.
+  Dashboard and setup tools remain usable before onboarding is complete. Checkout
+  remains gated on subscription, Stripe Connect KYC/banking, and cutover activation.
 
 Browser authentication is explicit: call `start_crave_auth`, open the returned Clerk authorization
 URL, then call `complete_crave_auth`. Normal MCP calls reuse that persisted session and do not open a
 browser again.
 
-### Test Setup (recommended for first run)
+### Test Setup (recommended for management tools)
 
 1. Sign in to **Crave Business Manager** → **Settings** → **Developer** → **API Keys**
 2. Create a key for the location you want to work with — copy the `crv_test_…` value
-3. Set `CRAVEUP_ENVIRONMENT=sandbox`, `CRAVEUP_API_KEY`, and optionally
-   `CRAVEUP_LOCATION_ID` in the MCP server env
+3. Set `CRAVEUP_ENVIRONMENT=sandbox`, the server-only `CRAVEUP_API_KEY`, and optionally
+   `CRAVEUP_LOCATION_ID` in the MCP server env. Public guides, project wiring, and published menu
+   reads do not send this key.
 4. For session-authenticated tools, use `start_crave_auth` and `complete_crave_auth`, or run `craveup login`; both paths use the same secure local session
 
 ### Live Setup
@@ -355,6 +372,9 @@ EXPO_TOKEN=<scoped robot-user token>  # only for mobile release tools
 Endpoint overrides are normally unnecessary. Sandbox loopback URLs are allowed for local
 development. Other custom deployments require `CRAVEUP_ALLOW_CUSTOM_ENDPOINTS=true`, and the
 environment remains visible in `whoami` and mutating responses.
+
+The private API transport rejects redirects rather than following them, so API-key and session
+authorization headers are never replayed to a redirect target.
 
 ### Credential safety
 
@@ -381,7 +401,7 @@ pnpm --filter @craveup/mcp build   # compile to dist/
 ### Testing
 
 ```bash
-pnpm --filter @craveup/mcp test    # vitest — 58 tests across 5 files
+pnpm --filter @craveup/mcp test    # Vitest unit and MCP round-trip suites
 ```
 
 ### Project Structure
@@ -396,7 +416,7 @@ src/
 └── index.ts         # Server assembly + tool registration
 
 tests/
-└── unit/            # Vitest suites (63 tests)
+└── unit/            # Vitest suites
 
 docs/
 ├── ARCHITECTURE.md  # Layers, auth modes & design decisions
@@ -419,7 +439,18 @@ docs/
 
 ## Error Handling
 
-Tools return structured MCP error results (`isError: true`) rather than throwing: missing or invalid auth reports which credential is needed (session vs API key vs `EXPO_TOKEN`), and the API rejects keys that cannot access the requested location. Paid EAS dispatch requires an exact confirmation phrase, location deletion is a recoverable soft-archive, and sandbox seeding refuses to run unless all dev-environment guards are set.
+Every tool returns the same versioned `MerchantOperationResult` in both text and
+`structuredContent`. Review-required writes default to a side-effect-free dry run; apply requires the
+exact intent digest, and destructive/paid/release operations also require an explicit confirmation
+phrase. The generated [mutation inventory](docs/mutation-inventory.json) is the source of truth for
+credentials, scopes, risks, preview requirements, and current idempotency strategy.
+
+Policies marked `unverified` fail closed even after preview. At present this applies to
+`create_organization`, `create_location`, `start_subscription_checkout`, and
+`start_mobile_release`; use Business Manager or the provider workflow until the authoritative
+service supplies a durable operation identity and response-loss reconciliation.
+
+Tools return structured MCP error results (`isError: true`) rather than throwing: missing or invalid auth reports which credential is needed (session vs API key vs `EXPO_TOKEN`), and the API rejects keys that cannot access the requested location. Paid EAS dispatch requires an exact confirmation phrase, location deletion is a recoverable soft-archive, and sandbox seeding refuses to run unless all dev-environment guards are set. The current digest binds environment, policy, and requested arguments; it does not yet bind authoritative target pre-state. `get_mcp_capabilities` reports that limitation, and also reports project generation, API-range compatibility, cursor pagination, and durable jobs as unavailable until their reviewed release evidence exists.
 
 ---
 

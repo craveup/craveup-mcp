@@ -1,5 +1,6 @@
-import type { CraveClient } from '../clients/crave-client.js';
-import type { CraveEnvironment } from '@craveup/cli/environment';
+import type { CraveClient } from "../clients/crave-client.js";
+import type { CraveEnvironment } from "@craveup/cli/environment";
+import { encodeApiPathSegment } from "../helpers/api-path.js";
 
 export interface ReadinessCheck {
   ok: boolean;
@@ -14,12 +15,9 @@ export interface StorefrontReadiness {
     menu: ReadinessCheck & { productCount: number };
     ordering: ReadinessCheck;
     payments: ReadinessCheck & {
+      processor: "STRIPE" | null;
       connected: boolean;
-      chargesEnabled: boolean;
-      detailsSubmitted: boolean;
-      mode: 'live' | 'test';
       checkoutReady: boolean;
-      usesPlatformTestPayments: boolean;
     };
   };
   nextSteps: string[];
@@ -32,20 +30,26 @@ interface MenuBundle {
   }>;
 }
 
-interface OrderingSessionResult {
-  cartId?: string;
-  errorMessage?: string;
-}
+type OrderingReadinessResult =
+  | { ready: true; fulfillmentMethod: string }
+  | { ready: false; fulfillmentMethod: string; reason: string };
 
 interface IntegrationsStatus {
+  restaurantOrderProcessor?: "SQUARE" | "STRIPE" | null;
   stripe?: {
     connected?: boolean;
     chargesEnabled?: boolean;
     detailsSubmitted?: boolean;
     payoutsEnabled?: boolean;
-    mode?: 'live' | 'test';
+    mode?: "live" | "test";
     checkoutReady?: boolean;
     usesPlatformTestPayments?: boolean;
+    actionRequired?: string | null;
+  };
+  square?: {
+    connected?: boolean;
+    checkoutReady?: boolean;
+    actionRequired?: string | null;
   };
 }
 
@@ -68,7 +72,7 @@ export function countMenuProducts(bundle: MenuBundle): number {
 
 export function checkMenu(
   bundle: MenuBundle,
-): StorefrontReadiness['checks']['menu'] {
+): StorefrontReadiness["checks"]["menu"] {
   const productCount = countMenuProducts(bundle);
   if (productCount > 0) {
     return {
@@ -80,84 +84,73 @@ export function checkMenu(
   return {
     ok: false,
     productCount: 0,
-    detail: 'No products on the storefront menu',
-    hint: 'import_menu then list_menus to verify',
+    detail: "No products on the storefront menu",
+    hint: "import_menu then list_menus to verify",
   };
 }
 
 export function checkOrdering(
-  session: OrderingSessionResult,
-): StorefrontReadiness['checks']['ordering'] {
-  const error = session.errorMessage?.trim();
-  if (session.cartId && !error) {
+  readiness: OrderingReadinessResult,
+): StorefrontReadiness["checks"]["ordering"] {
+  if (readiness.ready) {
     return {
       ok: true,
-      detail: 'Ordering session started (takeout)',
+      detail: `${readiness.fulfillmentMethod} ordering is available`,
     };
   }
   return {
     ok: false,
-    detail: error || 'Could not start an ordering session',
-    hint: 'open_location_for_orders or update_store_hours + set_takeout_enabled',
+    detail: readiness.reason || "Ordering is not available",
+    hint: "open_location_for_orders or update_store_hours + set_takeout_enabled",
   };
 }
 
 export function checkPayments(
-  stripe: IntegrationsStatus['stripe'],
-  environment: CraveEnvironment,
-): StorefrontReadiness['checks']['payments'] {
+  integrations: IntegrationsStatus,
+): StorefrontReadiness["checks"]["payments"] {
+  const stripe = integrations.stripe;
   const connected = Boolean(stripe?.connected);
   const chargesEnabled = Boolean(stripe?.chargesEnabled);
   const detailsSubmitted = Boolean(stripe?.detailsSubmitted);
-  const mode = stripe?.mode ?? (environment === 'sandbox' ? 'test' : 'live');
   const usesPlatformTestPayments = Boolean(stripe?.usesPlatformTestPayments);
   const checkoutReady = Boolean(stripe?.checkoutReady ?? chargesEnabled);
 
   if (checkoutReady) {
     return {
       ok: true,
+      processor: "STRIPE",
       connected,
-      chargesEnabled,
-      detailsSubmitted,
-      mode,
       checkoutReady,
-      usesPlatformTestPayments,
       detail: usesPlatformTestPayments
-        ? 'Platform test payments enabled — sandbox checkout ready without merchant Stripe onboarding'
-        : 'Stripe charges enabled — checkout ready',
+        ? "Stripe platform test payments are ready for online checkout"
+        : "Stripe is ready for online checkout",
     };
   }
 
   if (connected) {
     return {
       ok: false,
+      processor: "STRIPE",
       connected,
-      chargesEnabled,
-      detailsSubmitted,
-      mode,
       checkoutReady,
-      usesPlatformTestPayments,
       detail: detailsSubmitted
-        ? 'Stripe connected — finish hosted onboarding (charges not enabled yet)'
-        : 'Stripe account created — complete Stripe-hosted KYC/onboarding',
-      hint: 'craveup integrations add stripe (opens Stripe Connect in browser)',
+        ? "Stripe connected — finish hosted onboarding (charges not enabled yet)"
+        : "Stripe account created — complete Stripe-hosted KYC/onboarding",
+      hint: "craveup integrations add stripe (opens Stripe Connect in browser)",
     };
   }
 
   return {
     ok: false,
+    processor: null,
     connected: false,
-    chargesEnabled: false,
-    detailsSubmitted: false,
-    mode,
     checkoutReady,
-    usesPlatformTestPayments,
-    detail: 'Stripe Connect not set up',
-    hint: 'craveup integrations add stripe (Stripe handles KYC/AML and banking)',
+    detail: "Stripe Connect not set up",
+    hint: "craveup integrations add stripe (Stripe handles KYC/AML and banking)",
   };
 }
 
-function buildNextSteps(checks: StorefrontReadiness['checks']): string[] {
+function buildNextSteps(checks: StorefrontReadiness["checks"]): string[] {
   const steps: string[] = [];
   if (!checks.menu.ok && checks.menu.hint) steps.push(checks.menu.hint);
   if (!checks.ordering.ok && checks.ordering.hint)
@@ -165,9 +158,11 @@ function buildNextSteps(checks: StorefrontReadiness['checks']): string[] {
   if (!checks.payments.ok && checks.payments.hint)
     steps.push(checks.payments.hint);
   if (steps.length === 0) {
-    steps.push('Storefront is ready — run the app or place a test order');
     steps.push(
-      'For the dashboard checklist (subscription, business info, address), use get_onboarding_status',
+      "Storefront configuration checks pass — run the app and exercise catalog and cart flows",
+    );
+    steps.push(
+      "For the dashboard checklist (subscription, business info, address), use get_onboarding_status",
     );
   }
   return steps;
@@ -179,25 +174,28 @@ export async function evaluateStorefrontReadiness(
   locationId?: string,
 ): Promise<StorefrontReadiness> {
   const id = client.resolveLocationId(locationId);
+  const locationPathSegment = encodeApiPathSegment(id);
 
-  const [menuBundle, orderingSession, integrations] = await Promise.all([
-    client.request<MenuBundle>(`/api/v1/locations/${id}/menus?menuOnly=true`),
-    client.request<OrderingSessionResult>(
-      `/api/v1/locations/${id}/ordering-sessions`,
+  const [menuBundle, orderingReadiness, integrations] = await Promise.all([
+    client.request<MenuBundle>(
+      `/api/v1/storefront/locations/${locationPathSegment}/menus?menuOnly=true`,
       {
-        method: 'POST',
-        body: { fulfillmentMethod: 'takeout' },
+        auth: "public",
       },
     ),
+    client.request<OrderingReadinessResult>(
+      `/api/v1/storefront/locations/${locationPathSegment}/ordering-readiness?fulfillmentMethod=takeout`,
+      { auth: "public" },
+    ),
     client.request<IntegrationsStatus>(
-      `/api/v1/locations/${id}/integrations/status`,
+      `/api/v1/locations/${locationPathSegment}/integrations/status`,
     ),
   ]);
 
   const checks = {
     menu: checkMenu(menuBundle),
-    ordering: checkOrdering(orderingSession),
-    payments: checkPayments(integrations.stripe, environment),
+    ordering: checkOrdering(orderingReadiness),
+    payments: checkPayments(integrations),
   };
 
   return {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { CraveClient } from '../clients/crave-client.js';
 import { evaluateStorefrontReadiness } from '../handlers/readiness.js';
 import { GUIDE_TOPICS, GUIDES, type GuideTopic } from '../handlers/guides.js';
+import { encodeApiPathSegment } from '../helpers/api-path.js';
 import type { CraveMcpConfig } from '../helpers/config.js';
 import { availabilityEnum, menuImportInput, priceString } from '../helpers/schemas.js';
 
@@ -17,7 +18,12 @@ const ok = (payload: unknown): ToolResult => ({
 
 const fail = (error: unknown): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+  content: [
+    {
+      type: 'text',
+      text: error instanceof Error ? error.message : String(error),
+    },
+  ],
 });
 
 const run = async (fn: () => Promise<unknown>): Promise<ToolResult> => {
@@ -62,7 +68,7 @@ export function registerTools(
           isActive: payload.menu?.isActive !== false,
         };
         return client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menu-import`,
+          `/api/v1/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menu-import`,
           { method: 'POST', body: { ...payload, menu } },
         );
       }),
@@ -85,7 +91,7 @@ export function registerTools(
     async ({ locationId, menuId, isActive }) =>
       run(() =>
         client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menu-editor/menus/${menuId}/active`,
+          `/api/v1/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menu-editor/menus/${encodeApiPathSegment(menuId)}/active`,
           { method: 'PATCH', body: { isActive } },
         ),
       ),
@@ -105,7 +111,8 @@ export function registerTools(
     async ({ locationId }) =>
       run(() =>
         client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menus?menuOnly=true`,
+          `/api/v1/storefront/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menus?menuOnly=true`,
+          { auth: 'public' },
         ),
       ),
   );
@@ -123,7 +130,7 @@ export function registerTools(
     async ({ locationId, productId }) =>
       run(() =>
         client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menu-editor/items/${productId}`,
+          `/api/v1/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menu-editor/items/${encodeApiPathSegment(productId)}`,
         ),
       ),
   );
@@ -133,7 +140,7 @@ export function registerTools(
     {
       title: 'Update a product',
       description:
-        'Change a product\'s name, description, price, or availability. Fields you omit keep ' +
+        "Change a product's name, description, price, or availability. Fields you omit keep " +
         'their current values. Use import_menu for structural changes (images, modifiers).',
       inputSchema: {
         locationId: z.string().optional(),
@@ -148,7 +155,7 @@ export function registerTools(
       run(async () => {
         const location = client.resolveLocationId(locationId);
         const current = await client.request<MenuEditorProduct>(
-          `/api/v1/locations/${location}/menu-editor/items/${productId}`,
+          `/api/v1/locations/${encodeApiPathSegment(location)}/menu-editor/items/${encodeApiPathSegment(productId)}`,
         );
 
         // The menu-editor update endpoint is multipart and requires the full
@@ -161,10 +168,13 @@ export function registerTools(
         formData.append('modifierIds', JSON.stringify(current.modifierIds ?? []));
         formData.append('existingImages', JSON.stringify(current.images ?? []));
 
-        return client.request(`/api/v1/locations/${location}/menu-editor/items/${productId}`, {
-          method: 'PUT',
-          formData,
-        });
+        return client.request(
+          `/api/v1/locations/${encodeApiPathSegment(location)}/menu-editor/items/${encodeApiPathSegment(productId)}`,
+          {
+            method: 'PUT',
+            formData,
+          },
+        );
       }),
   );
 
@@ -182,7 +192,7 @@ export function registerTools(
     async ({ locationId, productId, availability }) =>
       run(() =>
         client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menu-editor/items/${productId}/availability`,
+          `/api/v1/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menu-editor/items/${encodeApiPathSegment(productId)}/availability`,
           { method: 'PATCH', body: { availability } },
         ),
       ),
@@ -201,7 +211,7 @@ export function registerTools(
     async ({ locationId, productId }) =>
       run(() =>
         client.request(
-          `/api/v1/locations/${client.resolveLocationId(locationId)}/menu-editor/items/${productId}`,
+          `/api/v1/locations/${encodeApiPathSegment(client.resolveLocationId(locationId))}/menu-editor/items/${encodeApiPathSegment(productId)}`,
           { method: 'DELETE' },
         ),
       ),
@@ -212,19 +222,18 @@ export function registerTools(
     {
       title: 'Check if a location can accept storefront orders',
       description:
-        'Hybrid wizard readiness probe: verifies menu has products, takeout ordering session ' +
-        'can start (hours/takeout gates), and payment readiness for the selected environment. ' +
-        'Sandbox uses platform test payments without merchant Stripe onboarding; production ' +
-        'requires Stripe chargesEnabled. Does not use dashboard isOnboardingCompleted. ' +
-        'Requires CRAVEUP_API_KEY.',
+        'Hybrid wizard readiness probe: verifies menu has products, a read-only ordering-readiness ' +
+        'GET reports takeout availability without creating a cart, and payment configuration is ready. ' +
+        'Connected Square is authoritative and must itself be ready; otherwise Stripe is used. ' +
+        'It does not create a PaymentIntent or Square payment. ' +
+        'Does not use dashboard isOnboardingCompleted. ' +
+        'Public probes use the direct Storefront API; private integration status still requires CRAVEUP_API_KEY.',
       inputSchema: {
         locationId: z.string().optional().describe('Omit to use CRAVEUP_LOCATION_ID'),
       },
     },
     async ({ locationId }) =>
-      run(() =>
-        evaluateStorefrontReadiness(client, config.environment, locationId),
-      ),
+      run(() => evaluateStorefrontReadiness(client, config.environment, locationId)),
   );
 
   server.registerTool(

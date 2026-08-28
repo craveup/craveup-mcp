@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CraveClient } from '../clients/crave-client.js';
+import { encodeApiPathSegment } from '../helpers/api-path.js';
 
 type ToolResult = {
   content: { type: 'text'; text: string }[];
@@ -57,7 +58,7 @@ export function registerDiscountTools(server: McpServer, client: CraveClient): v
     async ({ locationId }) =>
       run(() => {
         const id = client.resolveLocationId(locationId);
-        return client.request(`/api/v1/locations/${id}/discounts`);
+        return client.request(`/api/v1/locations/${encodeApiPathSegment(id)}/discounts`);
       }),
   );
 
@@ -97,22 +98,27 @@ export function registerDiscountTools(server: McpServer, client: CraveClient): v
         }
         const id = client.resolveLocationId(locationId);
         const normalizedCode = code.toUpperCase();
-        const existing = await client.request<DiscountRecord[]>(`/api/v1/locations/${id}/discounts`);
+        const existing = await client.request<DiscountRecord[]>(
+          `/api/v1/locations/${encodeApiPathSegment(id)}/discounts`,
+        );
         const match = existing.find((candidate) => candidate.code.toUpperCase() === normalizedCode);
         if (match) {
           return { created: false, locationId: id, discount: match };
         }
 
-        const created = await client.request<DiscountRecord>(`/api/v1/locations/${id}/discounts`, {
-          method: 'POST',
-          body: {
-            ...discount,
-            code: normalizedCode,
-            scope: 'order',
-            categories: [],
-            products: [],
+        const created = await client.request<DiscountRecord>(
+          `/api/v1/locations/${encodeApiPathSegment(id)}/discounts`,
+          {
+            method: 'POST',
+            body: {
+              ...discount,
+              code: normalizedCode,
+              scope: 'order',
+              categories: [],
+              products: [],
+            },
           },
-        });
+        );
         return { created: true, locationId: id, discount: created };
       }),
   );

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CraveAdminClient } from '../clients/admin-client.js';
+import { encodeApiPathSegment } from '../helpers/api-path.js';
 import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
@@ -57,7 +58,7 @@ export function registerSandboxTools(server: McpServer, config: CraveMcpConfig):
         const token = await resolveAccessToken();
         const admin = new CraveAdminClient(sandboxAdminBaseUrl(config), token);
         const result = await admin.request<Record<string, unknown>>(
-          `/api/v1/locations/${locationId}/analytics/demo-seed`,
+          `/api/v1/locations/${encodeApiPathSegment(locationId)}/analytics/demo-seed`,
           {
             body: { confirmationSlug },
           },

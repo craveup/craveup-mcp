@@ -1,3 +1,5 @@
+import { assertSafeApiPath } from '../helpers/api-path.js';
+
 /** Admin API client — Clerk session bearer auth (from `craveup login`). */
 export class CraveAdminError extends Error {
   status: number;
@@ -17,6 +19,7 @@ export class CraveAdminClient {
   ) {}
 
   async request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+    assertSafeApiPath(path);
     const response = await fetch(`${this.baseUrl}${path}`, {
       method: options.method ?? (options.body ? 'POST' : 'GET'),
       headers: {
@@ -24,6 +27,7 @@ export class CraveAdminClient {
         'Content-Type': 'application/json',
       },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      redirect: 'error',
     });
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) {

@@ -1,8 +1,16 @@
 import { getValidAccessToken } from '@craveup/cli/auth';
 
+let cliAccessTokenRequest: Promise<string | null> | null = null;
+
 /** Load the access token from craveup CLI credentials (keychain or ~/.config/craveup). */
 export async function loadCliAccessToken(): Promise<string | null> {
-  return getValidAccessToken();
+  const request = cliAccessTokenRequest ?? getValidAccessToken();
+  cliAccessTokenRequest = request;
+  try {
+    return await request;
+  } finally {
+    if (cliAccessTokenRequest === request) cliAccessTokenRequest = null;
+  }
 }
 
 export async function resolveAccessToken(env: NodeJS.ProcessEnv = process.env): Promise<string> {

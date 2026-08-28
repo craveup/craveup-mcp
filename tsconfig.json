@@ -1,16 +1,23 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "@workspace/typescript-config/base.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "lib": ["ES2022"],
-    "moduleResolution": "NodeNext",
-    "module": "NodeNext",
-    "types": ["node"],
     "declaration": true,
     "declarationMap": false,
+    "esModuleInterop": true,
+    "incremental": false,
+    "isolatedModules": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleDetection": "force",
+    "moduleResolution": "NodeNext",
+    "noUncheckedIndexedAccess": true,
+    "outDir": "dist",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
     "sourceMap": true,
-    "incremental": false
+    "strict": true,
+    "target": "ES2022",
+    "types": ["node"]
   },
   "include": ["src", "tests"]
 }

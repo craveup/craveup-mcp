@@ -2,8 +2,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CraveAdminClient } from '../clients/admin-client.js';
 import { resolveLocationId } from '../handlers/location-settings.js';
+import { encodeApiPathSegment } from '../helpers/api-path.js';
 import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
+import { contactFreeCustomerProjection } from '../results/redact.js';
 
 type ToolResult = {
   content: { type: 'text'; text: string }[];
@@ -73,7 +75,8 @@ function requireProductionCommercialSetup(config: CraveMcpConfig): void {
   if (config.environment === 'sandbox') {
     throw new Error(
       'Subscriptions and merchant Stripe onboarding are not required in sandbox. ' +
-        'Build the storefront and place test orders with platform test payments; switch to the production MCP when the business is ready to go live.',
+        'Exercise menu, fulfillment, and cart flows there. Ordinary Stripe payment admission is ' +
+        'cutover locked with STRIPE_DIRECT_CHARGE_CUTOVER_INCOMPLETE in both environments; do not retry or bypass it.',
     );
   }
 }
@@ -91,6 +94,19 @@ const countrySchema = z.enum([
   'Australia',
   'United Kingdom',
 ]);
+
+const timezoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((timezone) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Timezone must be a valid IANA timezone');
 
 export function registerGoLiveTools(
   server: McpServer,
@@ -148,6 +164,9 @@ export function registerGoLiveTools(
             state: z.string().min(1).describe('State, region, or emirate'),
             zipCode: z.string().min(1),
             country: countrySchema,
+            timezone: timezoneSchema.describe(
+              'Explicit IANA timezone for this physical location, for example America/Los_Angeles',
+            ),
             lat: z.number().min(-90).max(90).optional(),
             lng: z.number().min(-180).max(180).optional(),
           })
@@ -163,7 +182,7 @@ export function registerGoLiveTools(
             id: string;
             restaurantDisplayName: string;
             restaurantSlug: string;
-            timezone: string;
+            timezone: string | null;
             address: string;
           };
         }>('/api/v1/locations', {
@@ -178,7 +197,7 @@ export function registerGoLiveTools(
           const result = await admin.request<{
             message: string;
             addressData: unknown;
-          }>(`/api/v1/locations/${location.id}/address`, {
+          }>(`/api/v1/locations/${encodeApiPathSegment(location.id)}/address`, {
             method: 'PATCH',
             body: address,
           });
@@ -215,7 +234,7 @@ export function registerGoLiveTools(
           name: string;
           archivedAt: string;
           message: string;
-        }>(`/api/v1/locations/${locationId}`, { method: 'DELETE' });
+        }>(`/api/v1/locations/${encodeApiPathSegment(locationId)}`, { method: 'DELETE' });
       }),
   );
 
@@ -262,7 +281,7 @@ export function registerGoLiveTools(
       run(config.environment, async () => {
         const id = resolveLocationId(locationId);
         const admin = await adminClient(config);
-        return admin.request(`/api/v1/locations/${id}/active-orders`);
+        return admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/active-orders`);
       }),
   );
 
@@ -290,7 +309,10 @@ export function registerGoLiveTools(
           page: String(page ?? 1),
           limit: String(limit ?? 20),
         });
-        return admin.request(`/api/v1/locations/${id}/customers?${q}`);
+        const customers = await admin.request(
+          `/api/v1/locations/${encodeApiPathSegment(id)}/customers?${q}`,
+        );
+        return contactFreeCustomerProjection(customers);
       }),
   );
 
@@ -312,6 +334,9 @@ export function registerGoLiveTools(
         state: z.string().min(1).describe('State, region, or emirate'),
         zipCode: z.string().min(1),
         country: countrySchema,
+        timezone: timezoneSchema.describe(
+          'Explicit IANA timezone for this physical location, for example America/Los_Angeles',
+        ),
         lat: z.number().min(-90).max(90).optional(),
         lng: z.number().min(-180).max(180).optional(),
       },
@@ -323,7 +348,7 @@ export function registerGoLiveTools(
         const result = await admin.request<{
           message: string;
           addressData: unknown;
-        }>(`/api/v1/locations/${id}/address`, {
+        }>(`/api/v1/locations/${encodeApiPathSegment(id)}/address`, {
           method: 'PATCH',
           body: address,
         });
@@ -358,7 +383,7 @@ export function registerGoLiveTools(
       run(config.environment, async () => {
         const id = resolveLocationId(locationId);
         const admin = await adminClient(config);
-        await admin.request(`/api/v1/locations/${id}/fulfillment-methods`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/fulfillment-methods`, {
           method: 'PATCH',
           body: { fulfillmentMethods },
         });

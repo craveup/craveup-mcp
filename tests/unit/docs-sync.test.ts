@@ -17,7 +17,6 @@ import { createServer } from '../../src/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readmePath = path.join(packageRoot, 'README.md');
-const packageJsonPath = path.join(packageRoot, 'package.json');
 // Absent in the public mirror, which snapshots packages/mcp alone.
 const guidePath = path.resolve(
   packageRoot,
@@ -48,17 +47,17 @@ describe('README stays in sync with the tool registry', () => {
     expect(undocumentedIn(readFileSync(readmePath, 'utf8'))).toEqual([]);
   });
 
-  it('states the real tool count in the badge and the feature list', () => {
+  it('does not duplicate the generated tool count in static badges or prose', () => {
     const readme = readFileSync(readmePath, 'utf8');
-    const badge = readme.match(/badge\/Tools-(\d+)-/);
-    expect(badge?.[1]).toBe(String(toolNames.length));
-    expect(readme).toContain(`**${toolNames.length} Tools in`);
+    expect(readme).toContain('**Lifecycle Tooling**');
+    expect(readme).not.toMatch(/badge\/Tools-\d+-/);
+    expect(readme).not.toMatch(/\*\*\d+ Tools in/);
   });
 
-  it('advertises the version this package will publish', () => {
-    const { version } = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { version: string };
-    const badge = readFileSync(readmePath, 'utf8').match(/npm-%40craveup%2Fmcp%40([\d.]+)-/);
-    expect(badge?.[1]).toBe(version);
+  it('reads the published version from npm instead of duplicating it', () => {
+    const readme = readFileSync(readmePath, 'utf8');
+    expect(readme).toContain('img.shields.io/npm/v/@craveup/mcp?label=npm');
+    expect(readme).not.toMatch(/npm-%40craveup%2Fmcp%40[\d.]+-/);
   });
 });
 

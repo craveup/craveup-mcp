@@ -29,4 +29,17 @@ tests/
 ## Conventions
 
 - Every new tool gets coverage in `tests/unit/` (registration + at least one success and one error path).
-- `prepublishOnly` runs build + tests; publishing with a red suite is impossible.
+- `prepublishOnly` runs lint, type, test, build, publint, and package-type gates; publishing with a red gate is impossible.
+
+## Public mirror release boundary
+
+From the private monorepo root, stage the exact standalone public tree into a new or empty directory:
+
+```bash
+node packages/mcp/scripts/create-mirror-snapshot.mjs --output /tmp/craveup-mcp-snapshot
+```
+
+The sync workflow validates that tree from a frozen clean install before it can reach the protected
+mirror-push job. A successful public mirror commit uses subject
+`sync: craveup-turborepo@<first-8-core-SHA>` and trailer `Craveup-Core-SHA: <full-40-core-SHA>`;
+the annotated `v<package-version>` tag and public `main` must both resolve to that exact commit.

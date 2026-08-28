@@ -1,3 +1,5 @@
+import { assertSafeApiPath, encodeApiPathSegment } from '../helpers/api-path.js';
+
 const EAS_API_URL = 'https://api.expo.dev';
 
 export type MobileReleaseTarget = 'ios-testflight' | 'android-internal';
@@ -34,10 +36,11 @@ export class EasWorkflowClient {
   }
 
   async getRun(workflowRunId: string): Promise<unknown> {
-    return this.request(`/v2/workflows/runs/${encodeURIComponent(workflowRunId)}`);
+    return this.request(`/v2/workflows/runs/${encodeApiPathSegment(workflowRunId)}`);
   }
 
   private async request(path: string, options: { method?: string; body?: unknown } = {}): Promise<unknown> {
+    assertSafeApiPath(path);
     const response = await fetch(`${EAS_API_URL}${path}`, {
       method: options.method ?? 'GET',
       headers: {
@@ -45,6 +48,7 @@ export class EasWorkflowClient {
         'Content-Type': 'application/json',
       },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      redirect: 'error',
     });
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) {

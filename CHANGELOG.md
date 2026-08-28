@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- Checkout and onboarding guidance now reflects the direct-charge activation lock. While it is
+  present, ordinary Stripe admission fails with `STRIPE_DIRECT_CHARGE_CUTOVER_INCOMPLETE` in both
+  sandbox and production; readiness continues to describe configuration, not payment proof.
+
+## 0.6.1
+
+- Storefront readiness uses the side-effect-free public `GET /ordering-readiness` endpoint without
+  creating a cart.
+- Readiness reports whether checkout and payments are configured; it does not create a
+  PaymentIntent or execute a charge.
+- The private API transport rejects redirects instead of forwarding API-key or session
+  authorization headers to a redirect target.
+- Every agent-controlled API resource identifier is encoded as one path segment, and dot-segment
+  traversal is rejected before authenticated fetches.
+- Concurrent tools share one in-flight CLI OAuth refresh so rotating refresh tokens are not raced
+  inside one MCP server process.
+- Refreshed runtime and build dependencies together with their security regression coverage.
+- Expanded the Vitest suite across tools, clients, configuration, authentication, CLI behavior,
+  and readiness behavior.
+
 ## 0.6.0
 
 - **Explicit environment boundary**: MCP startup now requires

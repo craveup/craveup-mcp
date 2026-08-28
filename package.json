@@ -1,6 +1,6 @@
 {
   "name": "@craveup/mcp",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "description": "MCP server that lets AI agents create and manage Crave menus and implement Crave storefronts",
   "license": "MIT",
@@ -17,7 +17,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/craveup/craveup-mcp.git"
+    "url": "git+https://github.com/craveup/craveup-mcp.git"
   },
   "homepage": "https://docs.craveup.com/guides/ai/craveup-mcp-server",
   "bugs": {
@@ -26,36 +26,59 @@
   "bin": {
     "craveup-mcp": "./dist/cli.js"
   },
-  "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
   "publishConfig": {
     "access": "public"
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
+    "clean": "node ./scripts/clean.mjs",
+    "prepare:cli": "node ./scripts/ensure-cli-build.mjs",
+    "prebuild": "pnpm run prepare:cli && pnpm run clean",
     "build": "tsc --project tsconfig.build.json",
+    "precheck-types": "test -n \"$TURBO_HASH\" || pnpm run prepare:cli",
     "check-types": "tsc --noEmit",
+    "pretest": "pnpm run prepare:cli",
     "test": "vitest run",
     "lint": "eslint src tests --ext .ts",
-    "prepublishOnly": "pnpm run build && pnpm run test"
+    "generate:mutation-inventory": "pnpm run build && node ./scripts/generate-mutation-inventory.mjs",
+    "verify:mutation-inventory": "pnpm run build && node ./scripts/generate-mutation-inventory.mjs --check",
+    "verify:secrets": "secretlint \"{src,tests,scripts,docs,e2e}/**/*\" \"*.{json,js,md}\"",
+    "verify:publint": "publint .",
+    "verify:attw": "attw --profile esm-only --pack .",
+    "prepublishOnly": "pnpm run lint && pnpm run check-types && pnpm run test && pnpm run verify:mutation-inventory && pnpm run verify:publint && pnpm run verify:attw"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "@craveup/cli": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@craveup/cli": "1.3.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@eslint/js": "^9.35.0",
+    "@secretlint/secretlint-rule-preset-recommend": "13.0.4",
     "@types/node": "^24.3.3",
-    "@workspace/eslint-config": "workspace:*",
-    "@workspace/typescript-config": "workspace:*",
     "eslint": "^9.35.0",
+    "eslint-config-prettier": "^10.1.8",
+    "publint": "0.3.23",
+    "secretlint": "13.0.4",
     "typescript": "5.9.2",
+    "typescript-eslint": "^8.42.0",
     "vitest": "^3.2.4"
   },
   "engines": {
-    "node": ">=18"
-  }
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.4.1"
 }

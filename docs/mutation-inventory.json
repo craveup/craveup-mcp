@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": 1,
+  "policyDigest": "b64ca4418aa655af62b7c4c95f57e3caa12b8be14a86e94b40e0bb453a03f57e",
+  "tools": [
+    {
+      "operation": "cancel_crave_auth",
+      "credential": "local",
+      "requiredScopes": [],
+      "risks": [
+        "safe-immediate"
+      ],
+      "idempotencyStrategy": "local-convergent",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "check_mobile_release_readiness",
+      "credential": "local",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "check_storefront_readiness",
+      "credential": "api-key",
+      "requiredScopes": [
+        "integrations:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "complete_crave_auth",
+      "credential": "local",
+      "requiredScopes": [],
+      "risks": [
+        "safe-immediate"
+      ],
+      "idempotencyStrategy": "local-convergent",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "connect_project",
+      "credential": "local",
+      "requiredScopes": [],
+      "risks": [
+        "review-required",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "local-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "create_location",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "unverified",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "create_order_discount",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "read-before-write",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "create_organization",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "unverified",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "delete_location",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "destructive"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": true
+    },
+    {
+      "operation": "delete_product",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required",
+        "destructive"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": true
+    },
+    {
+      "operation": "get_integration_guide",
+      "credential": "public",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_location_orders",
+      "credential": "session",
+      "requiredScopes": [
+        "orders:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_location_settings",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_mcp_capabilities",
+      "credential": "public",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_mobile_release_status",
+      "credential": "external-provider",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_onboarding_flow",
+      "credential": "public",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_onboarding_status",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "get_product",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "import_menu",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required",
+        "long-running",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "server-upsert",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "list_customers",
+      "credential": "session",
+      "requiredScopes": [
+        "customers:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "list_discounts",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "list_locations",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "list_menus",
+      "credential": "public",
+      "requiredScopes": [],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "list_subscription_plans",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "open_location_for_orders",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "seed_sandbox_analytics",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "long-running",
+        "multi-write"
+      ],
+      "idempotencyStrategy": "server-upsert",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_fulfillment_methods",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_location_address",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_menu_active",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_product_availability",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_scheduled_orders_enabled",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "set_takeout_enabled",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "start_crave_auth",
+      "credential": "local",
+      "requiredScopes": [],
+      "risks": [
+        "safe-immediate"
+      ],
+      "idempotencyStrategy": "local-convergent",
+      "previewRequired": false,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "start_mobile_release",
+      "credential": "external-provider",
+      "requiredScopes": [],
+      "risks": [
+        "review-required",
+        "paid",
+        "release",
+        "long-running"
+      ],
+      "idempotencyStrategy": "unverified",
+      "previewRequired": true,
+      "confirmationRequired": true
+    },
+    {
+      "operation": "start_subscription_checkout",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required",
+        "paid"
+      ],
+      "idempotencyStrategy": "unverified",
+      "previewRequired": true,
+      "confirmationRequired": true
+    },
+    {
+      "operation": "update_product",
+      "credential": "api-key",
+      "requiredScopes": [
+        "catalog:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "update_store_hours",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:write"
+      ],
+      "risks": [
+        "review-required"
+      ],
+      "idempotencyStrategy": "state-convergent",
+      "previewRequired": true,
+      "confirmationRequired": false
+    },
+    {
+      "operation": "whoami",
+      "credential": "session",
+      "requiredScopes": [
+        "merchant:read"
+      ],
+      "risks": [
+        "read-only"
+      ],
+      "idempotencyStrategy": "not-applicable",
+      "previewRequired": false,
+      "confirmationRequired": false
+    }
+  ]
+}

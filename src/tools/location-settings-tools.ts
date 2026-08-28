@@ -7,6 +7,7 @@ import {
   resolveLocationId,
   type DaySchedule,
 } from '../handlers/location-settings.js';
+import { encodeApiPathSegment } from '../helpers/api-path.js';
 import type { CraveMcpConfig } from '../helpers/config.js';
 import { resolveAccessToken } from '../helpers/session.js';
 
@@ -80,6 +81,7 @@ interface LocationSettings {
   restaurantDisplayName?: string;
   timezone?: string;
   schedule?: DaySchedule[];
+  scheduleSource?: 'organization' | 'location' | 'unconfirmed';
   isScheduledOrdersAllowed?: boolean;
   taxRate?: string;
   taxRateInclusive?: boolean;
@@ -92,7 +94,9 @@ interface LocationSettings {
 }
 
 async function fetchLocationSettings(admin: CraveAdminClient, locationId: string): Promise<LocationSettings> {
-  return admin.request<LocationSettings>(`/api/v1/locations/${locationId}/settings`);
+  return admin.request<LocationSettings>(
+    `/api/v1/locations/${encodeApiPathSegment(locationId)}/settings`,
+  );
 }
 
 export function registerLocationSettingsTools(server: McpServer, config: CraveMcpConfig): void {
@@ -120,6 +124,7 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
           taxRate: location.taxRate ?? '0.00',
           taxRateInclusive: location.taxRateInclusive ?? false,
           schedule: location.schedule,
+          scheduleSource: location.scheduleSource ?? 'unconfirmed',
           takeoutEnabled: location.pickup?.enabled ?? false,
         };
       }),
@@ -138,20 +143,25 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
           .default('always_open')
           .describe('always_open = 24/7; business_9am_10pm; custom = provide schedule'),
         schedule: z.array(dayScheduleSchema).length(7).optional(),
+        scope: z
+          .enum(['organization', 'location'])
+          .default('location')
+          .describe('organization updates the shared default; location creates or updates this location override'),
       },
     },
-    async ({ locationId, preset, schedule }) =>
+    async ({ locationId, preset, schedule, scope }) =>
       run(config.environment, async () => {
         const id = resolveLocationId(locationId);
         const admin = await adminClient(config);
         const resolvedSchedule = resolveSchedule(preset, schedule);
-        await admin.request(`/api/v1/locations/${id}/store-hours`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/store-hours`, {
           method: 'PATCH',
-          body: resolvedSchedule,
+          body: { schedule: resolvedSchedule, scope },
         });
         return {
           locationId: id,
           preset,
+          scope,
           message: 'Store hours updated successfully',
           schedule: resolvedSchedule,
         };
@@ -181,7 +191,7 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
         const id = resolveLocationId(locationId);
         const admin = await adminClient(config);
         const current = await fetchLocationSettings(admin, id);
-        await admin.request(`/api/v1/locations/${id}/tax-settings-and-other`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/tax-settings-and-other`, {
           method: 'PATCH',
           body: {
             taxRate: taxRate ?? current.taxRate ?? '0.00',
@@ -217,7 +227,7 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
         const schedule =
           current.schedule && current.schedule.length === 7 ? current.schedule : buildAlwaysOpenSchedule();
 
-        await admin.request(`/api/v1/locations/${id}/takeout-settings`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/takeout-settings`, {
           method: 'PATCH',
           body: {
             enabled,
@@ -252,12 +262,12 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
         const current = await fetchLocationSettings(admin, id);
         const schedule = buildAlwaysOpenSchedule();
 
-        await admin.request(`/api/v1/locations/${id}/store-hours`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/store-hours`, {
           method: 'PATCH',
-          body: schedule,
+          body: { schedule, scope: 'location' },
         });
 
-        await admin.request(`/api/v1/locations/${id}/tax-settings-and-other`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/tax-settings-and-other`, {
           method: 'PATCH',
           body: {
             taxRate: current.taxRate ?? '0.00',
@@ -266,7 +276,7 @@ export function registerLocationSettingsTools(server: McpServer, config: CraveMc
           },
         });
 
-        await admin.request(`/api/v1/locations/${id}/takeout-settings`, {
+        await admin.request(`/api/v1/locations/${encodeApiPathSegment(id)}/takeout-settings`, {
           method: 'PATCH',
           body: {
             enabled: true,
